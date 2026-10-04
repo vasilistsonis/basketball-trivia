@@ -18,8 +18,10 @@ const pts = (n: number) => (n === 1 ? 'PT' : 'PTS');
 
 export default function QuestionCard() {
   const { state, dispatch } = useGame();
-  const [selected, setSelected] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  // Selection and reveal live in the saved game state, so a match resumed
+  // mid-question comes back exactly as it was left.
+  const selected = state.selectedAnswerIndex;
+  const revealed = state.answerRevealed;
   const [closing, setClosing] = useState(false);
 
   const q = state.currentQuestion;
@@ -28,21 +30,23 @@ export default function QuestionCard() {
     if (q) sfx.open();
   }, [q?.id]);
 
-  // The sheet slides away first; the answer is committed once it's gone.
+  // The sheet slides away first; the turn passes once it's gone. (Scoring
+  // already happened, and was saved, at the reveal.)
   useEffect(() => {
-    if (!closing || selected === null) return;
+    if (!closing) return;
     const timer = setTimeout(() => {
-      dispatch({ type: 'ANSWER_QUESTION', selectedIndex: selected });
+      dispatch({ type: 'CONTINUE_QUESTION' });
     }, CLOSE_MS);
     return () => clearTimeout(timer);
-  }, [closing, selected, dispatch]);
+  }, [closing, dispatch]);
 
   if (!q) return null;
 
   const currentTeam = state.teams[state.currentTeamIndex];
   const otherTeam = state.teams[state.currentTeamIndex === 0 ? 1 : 0];
   const currentPU = state.powerUps[state.currentTeamIndex];
-  const isLastQuestion = Object.keys(state.answeredSlots).length + 1 >= state.totalSlots;
+  // After the reveal this question is already counted among the answered slots.
+  const isLastQuestion = Object.keys(state.answeredSlots).length >= state.totalSlots;
 
   // Compute effective points
   let displayPoints = q.points;
@@ -62,7 +66,7 @@ export default function QuestionCard() {
   const handleSelect = (idx: number) => {
     if (revealed || state.fiftyFiftyEliminated.includes(idx)) return;
     haptic.select();
-    setSelected(idx);
+    dispatch({ type: 'SELECT_ANSWER', selectedIndex: idx });
   };
 
   const handleConfirm = () => {
@@ -74,11 +78,11 @@ export default function QuestionCard() {
       sfx.wrong();
       haptic.wrong();
     }
-    setRevealed(true);
+    dispatch({ type: 'REVEAL_ANSWER' });
   };
 
   const handleContinue = () => {
-    if (selected === null || closing) return;
+    if (!revealed || closing) return;
     setClosing(true);
   };
 

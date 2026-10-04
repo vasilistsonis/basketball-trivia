@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useGame } from '../context/GameContext';
+import type { CategoryMeta } from '../types';
 import { Wordmark, IconArrow, CourtArc, CATEGORY_ICONS } from './Icons';
+import InfoSheet from './InfoSheet';
 import SoundToggle from './SoundToggle';
 import { sfx } from '../sound';
 
@@ -8,13 +10,15 @@ import { sfx } from '../sound';
 let playedLoadSound = false;
 
 export default function Home() {
-  const { state, dispatch, loadCategories, loading, error } = useGame();
+  const { state, dispatch, loadCategories, savedGame, resumeGame, storageWarning } = useGame();
+  const [info, setInfo] = useState<'rules' | 'privacy' | 'category' | null>(null);
+  const [category, setCategory] = useState<CategoryMeta>();
 
+  // The bundled bank makes the board playable immediately; this refreshes it
+  // from the online bank in the background.
   useEffect(() => {
-    if (state.categories.length === 0) {
-      loadCategories();
-    }
-  }, [state.categories.length, loadCategories]);
+    void loadCategories();
+  }, [loadCategories]);
 
   useEffect(() => {
     if (state.categories.length > 0 && !playedLoadSound) {
@@ -23,20 +27,21 @@ export default function Home() {
     }
   }, [state.categories.length]);
 
-  const handleStart = () => {
-    dispatch({ type: 'START_SETUP' });
-  };
-
   const totalQ = state.categories.reduce((s, c) => s + c.questionCount, 0);
+  const savedFinished = savedGame?.state.phase === 'game-over';
+  const startGame = () => dispatch({ type: 'START_SETUP' });
 
   return (
     <div className="ht-app">
       <div className="ht-paper-grain" />
-      <div className="ht-shell">
+      <div className={`ht-shell ${savedGame ? 'has-saved' : ''}`}>
         {/* Top bar */}
         <div className="ht-topbar">
           <Wordmark />
-          <SoundToggle />
+          <div className="ht-topbar-right">
+            <button className="ht-text-button" onClick={() => setInfo('rules')}>How to play</button>
+            <SoundToggle />
+          </div>
         </div>
 
         {/* Hero section */}
@@ -59,24 +64,40 @@ export default function Home() {
             Two teams. Five categories. One scoreboard. Pick your slots and prove you watch every game.
           </p>
 
-          {error && state.categories.length === 0 ? (
-            <div className="ht-error" role="alert">
-              <p>{error}</p>
-              <button className="ht-btn-primary is-orange" onClick={loadCategories} disabled={loading}>
-                <span>{loading ? 'Retrying...' : 'Retry'}</span>
-                <span className="arrow"><IconArrow color="#fff" /></span>
-              </button>
-            </div>
+          {savedGame ? (
+            <section className="resume-card" aria-label="Saved match">
+              <div className="resume-top">
+                <span className="ht-label">{savedFinished ? 'Your last game' : 'Still on the clock'}</span>
+                <span className="ht-mono">
+                  {Object.keys(savedGame.state.answeredSlots).length}/{savedGame.state.totalSlots} played
+                </span>
+              </div>
+              <p className="resume-score">
+                <span>{savedGame.state.teams[0].name}</span>
+                <strong>{savedGame.state.teams[0].score} : {savedGame.state.teams[1].score}</strong>
+                <span>{savedGame.state.teams[1].name}</span>
+              </p>
+              <div className="resume-actions">
+                <button className="ht-btn-primary is-orange" onClick={resumeGame}>
+                  <span>{savedFinished ? 'Results' : 'Resume'}</span>
+                  <span className="arrow"><IconArrow color="#fff" /></span>
+                </button>
+                <button className="ht-btn-ghost" onClick={startGame} disabled={state.categories.length === 0}>
+                  New Game
+                </button>
+              </div>
+            </section>
           ) : (
             <button
               className="ht-btn-primary is-orange"
-              onClick={handleStart}
-              disabled={loading || state.categories.length === 0}
+              onClick={startGame}
+              disabled={state.categories.length === 0}
             >
-              <span>{loading ? 'Loading...' : 'Start Game'}</span>
+              <span>Start Game</span>
               <span className="arrow"><IconArrow color="#fff" /></span>
             </button>
           )}
+          {storageWarning && <p className="ht-notice" role="status">{storageWarning}</p>}
         </div>
 
         {/* Stats row */}
@@ -97,44 +118,42 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Categories list */}
+        {/* Categories list — each row opens a preview */}
         <div className="home-cats-title">
           <div className="ht-label">The Categories</div>
-          <div className="ht-mono">{state.categories.length || '—'} on the board</div>
+          <div className="ht-mono">Tap to preview</div>
         </div>
         <div className="home-cats">
           {state.categories.map((cat, i) => {
             const CatIcon = CATEGORY_ICONS[cat.id];
             return (
-              <div
+              <button
                 key={cat.id}
                 className="home-cat-row"
                 style={{ '--cat-color': cat.color } as React.CSSProperties}
+                onClick={() => { setCategory(cat); setInfo('category'); }}
+                aria-label={`Preview ${cat.label}`}
               >
                 <span className="home-cat-num">{String(i + 1).padStart(2, '0')}</span>
-                <div className="home-cat-name">
+                <span className="home-cat-name">
                   <span className="home-cat-stripe" />
                   {CatIcon && <CatIcon size={16} />}
                   <span className="home-cat-label">{cat.label}</span>
-                </div>
+                </span>
                 <span className="home-cat-count">{cat.questionCount} Q</span>
-              </div>
+              </button>
             );
           })}
         </div>
 
         {/* Footer */}
         <div className="ht-footer">
-          <a
-            className="ht-privacy-link"
-            href="https://hoopstrivia.com/privacy.html"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Privacy Policy
-          </a>
+          <button className="ht-privacy-link" onClick={() => setInfo('privacy')}>
+            Privacy
+          </button>
         </div>
       </div>
+      {info && <InfoSheet view={info} category={category} onClose={() => setInfo(null)} />}
     </div>
   );
 }

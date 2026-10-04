@@ -1,17 +1,15 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import Scoreboard from './Scoreboard';
+import InfoSheet from './InfoSheet';
+import Modal from './Modal';
 import { Wordmark, IconBolt, IconTarget, IconCheck, IconCross, CATEGORY_ICONS } from './Icons';
 import SoundToggle from './SoundToggle';
 
 export default function GameBoard() {
-  const { state, loadCategories, selectSlot, dispatch, loading, error, clearError } = useGame();
-
-  useEffect(() => {
-    if (state.categories.length === 0) {
-      loadCategories();
-    }
-  }, [state.categories.length, loadCategories]);
+  const { state, selectSlot, dispatch, loading, error, clearError, storageWarning } = useGame();
+  const [paused, setPaused] = useState(false);
+  const [rules, setRules] = useState(false);
 
   const handleSlotClick = (slotKey: string) => {
     if (state.answeredSlots[slotKey] || loading) return;
@@ -30,7 +28,7 @@ export default function GameBoard() {
       <div className="ht-shell board-shell">
         {/* Top bar */}
         <div className="ht-topbar" style={{ paddingBottom: 8 }}>
-          <button className="ht-back-btn" onClick={() => dispatch({ type: 'GO_HOME' })}>Quit</button>
+          <button className="ht-back-btn" onClick={() => setPaused(true)}>Pause</button>
           <div className="ht-mono">Q {Math.min(answeredCount + 1, state.totalSlots)} / {state.totalSlots}</div>
           <div className="ht-topbar-right">
             <Wordmark />
@@ -144,6 +142,30 @@ export default function GameBoard() {
           </div>
         </div>
       </div>
+
+      {paused && (
+        <Modal title="Time out." onClose={() => setPaused(false)}>
+          <div className="info-copy">
+            <p>
+              {storageWarning
+                ? 'Your match is paused. Keep playing to finish this game.'
+                : 'Your match is saved on this device. Come back whenever you’re ready.'}
+            </p>
+          </div>
+          <div className="pause-actions">
+            <button className="ht-btn-primary is-orange" onClick={() => setPaused(false)}>
+              <span>Keep Playing</span>
+            </button>
+            <button className="ht-btn-ghost" onClick={() => { setPaused(false); setRules(true); }}>
+              How to Play
+            </button>
+            <button className="ht-text-button" onClick={() => dispatch({ type: 'GO_HOME' })}>
+              Save &amp; Exit
+            </button>
+          </div>
+        </Modal>
+      )}
+      {rules && <InfoSheet view="rules" onClose={() => setRules(false)} />}
     </div>
   );
 }
