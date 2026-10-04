@@ -19,8 +19,6 @@ export default function GameBoard() {
   const currentTeam = state.teams[state.currentTeamIndex];
   const currentPU = state.powerUps[state.currentTeamIndex];
   const answeredCount = Object.keys(state.answeredSlots).length;
-  // One grid row per point value. A category with fewer values leaves its lower cells empty.
-  const rowCount = Math.max(0, ...state.categories.map((cat) => cat.slots.length));
 
   return (
     <div className="ht-app">
@@ -73,72 +71,64 @@ export default function GameBoard() {
               <span>Loading question...</span>
             </div>
           )}
-          <div
-            className="board-grid"
-            style={{ '--cols': state.categories.length, '--rows': rowCount } as React.CSSProperties}
-          >
-            {state.categories.map((cat, col) => {
+          {/* One row per category: its name, then its point tiles side by side.
+              Rows share the height under the scoreboard, so the board never scrolls. */}
+          <div className="board-rows">
+            {state.categories.map((cat, i) => {
               const CatIcon = CATEGORY_ICONS[cat.id];
+              const complete = cat.slots.every((slot) => state.answeredSlots[slot.key]);
               return (
-                <div
+                <section
                   key={cat.id}
-                  className="col-head"
-                  style={{ '--cat-color': cat.color, '--col': col } as React.CSSProperties}
+                  className={`board-row ${complete ? 'is-complete' : ''}`}
+                  style={{ '--cat-color': cat.color, '--row': i } as React.CSSProperties}
+                  aria-label={cat.label}
                 >
-                  <div className="col-icon">{CatIcon && <CatIcon size={20} />}</div>
-                  <div className="col-label">{cat.label}</div>
-                </div>
+                  <div className="row-head">
+                    <span className="row-icon">{CatIcon && <CatIcon size={16} />}</span>
+                    <h3 className="row-label">{cat.label}</h3>
+                    <span className="row-num">{String(i + 1).padStart(2, '0')}</span>
+                  </div>
+                  <div className="row-slots" style={{ '--slots': cat.slots.length } as React.CSSProperties}>
+                    {cat.slots.map((slot) => {
+                      const answered = state.answeredSlots[slot.key];
+                      if (answered) {
+                        const teamColor = state.teams[answered.answeredByTeam].color;
+                        return (
+                          <button
+                            key={slot.key}
+                            className={`slot answered ${answered.correct ? 'correct' : 'wrong'}`}
+                            style={{ borderColor: teamColor }}
+                            disabled
+                            aria-label={`${cat.label}, ${slot.points}: ${state.teams[answered.answeredByTeam].name}, ${answered.correct ? 'correct' : 'wrong'}`}
+                          >
+                            {answered.correct
+                              ? <IconCheck size={20} color="#fff" />
+                              : <IconCross size={20} color="#F2EEE5" />
+                            }
+                            <span className="stamp">
+                              T{answered.answeredByTeam + 1}·{slot.points}
+                            </span>
+                          </button>
+                        );
+                      }
+                      return (
+                        <button
+                          key={slot.key}
+                          className="slot"
+                          onClick={() => handleSlotClick(slot.key)}
+                          disabled={loading}
+                          aria-label={`${cat.label}, ${slot.points} ${slot.points === 1 ? 'point' : 'points'}`}
+                        >
+                          <span className="slot-points">{slot.points}</span>
+                          <span className="slot-unit">{slot.points === 1 ? 'Point' : 'Points'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
               );
             })}
-
-            {Array.from({ length: rowCount }, (_, row) =>
-              state.categories.map((cat, col) => {
-                const slot = cat.slots[row];
-                if (!slot) {
-                  return <span key={`${cat.id}-${row}`} className="slot-empty" aria-hidden="true" />;
-                }
-                const colStyle = { '--col': col } as React.CSSProperties;
-                const answered = state.answeredSlots[slot.key];
-                if (answered) {
-                  const teamColor = state.teams[answered.answeredByTeam].color;
-                  return (
-                    <button
-                      key={slot.key}
-                      className={`slot answered ${answered.correct ? 'correct' : 'wrong'}`}
-                      style={{ ...colStyle, borderColor: teamColor }}
-                      disabled
-                    >
-                      {answered.correct
-                        ? <IconCheck size={20} color="#fff" />
-                        : <IconCross size={20} color="#F2EEE5" />
-                      }
-                      <span
-                        className="stamp"
-                        style={{
-                          color: answered.correct
-                            ? 'rgba(255,255,255,0.9)'
-                            : 'rgba(242,238,229,0.95)',
-                        }}
-                      >
-                        T{answered.answeredByTeam + 1}·{slot.points}
-                      </span>
-                    </button>
-                  );
-                }
-                return (
-                  <button
-                    key={slot.key}
-                    className="slot"
-                    style={colStyle}
-                    onClick={() => handleSlotClick(slot.key)}
-                    disabled={loading}
-                  >
-                    {slot.points}
-                    <span className="stamp">PT{slot.points > 1 ? 'S' : ''}</span>
-                  </button>
-                );
-              })
-            )}
           </div>
         </div>
       </div>

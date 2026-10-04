@@ -677,66 +677,72 @@ body {
    GAME BOARD — Jeopardy-style grid
    ══════════════════════════════════════════════════════════ */
 
-/* One grid for the whole board: a header row, then one row per point
-   value. Rows stay aligned across categories however many slots each has,
-   and they share the height left under the scoreboard — capped so slots
-   never stretch past a comfortable tap size. */
-.board-grid {
+/* The board: one row per category — name on top, its point tiles side by
+   side underneath. The five rows share the height left under the
+   scoreboard (capped so tiles never stretch past a comfortable size). */
+.board-rows {
   --board-gap: 6px;
-  --head-h: 68px;
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
-  grid-template-rows: var(--head-h) repeat(var(--rows, 3), minmax(44px, 1fr));
-  gap: var(--board-gap);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2dvh, 12px);
   padding: 4px 14px 0;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: calc(4px + var(--head-h) + var(--rows, 3) * (112px + var(--board-gap)));
+  max-height: calc(5 * 124px + 4 * 12px);
 }
-.col-head,
-.slot {
-  animation: fadeSlideUp 0.3s var(--ease-out) both;
-  animation-delay: calc(0.1s + var(--col, 0) * 0.04s);
-}
-.slot { animation-delay: calc(0.14s + var(--col, 0) * 0.04s); }
-.col-head {
-  background: #fff;
-  border: 1.5px solid var(--ink);
-  padding: 6px 6px 8px;
-  text-align: center;
-  position: relative;
+.board-row {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 5px;
+  animation: fadeSlideUp 0.3s var(--ease-out) both;
+  animation-delay: calc(0.1s + var(--row, 0) * 0.04s);
+}
+.row-head {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
-.col-head::before {
-  content: '';
-  position: absolute; top: 0; left: 0; right: 0;
-  height: 6px;
-  background: var(--cat-color, var(--orange));
-  border-bottom: 1.5px solid var(--ink);
-}
-.col-icon {
-  margin-top: 6px;
-  margin-bottom: 4px;
-}
-.col-label {
+.row-icon { display: flex; color: var(--cat-color, var(--orange)); }
+.row-label {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-weight: 400;
+  font-size: clamp(15px, 2.2dvh, 19px);
   line-height: 1;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
+  transition: opacity var(--dur-state) ease;
+}
+.row-num {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+}
+.board-row.is-complete .row-label,
+.board-row.is-complete .row-icon { opacity: 0.4; }
+.row-slots {
+  flex: 1 1 auto;
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: repeat(var(--slots, 3), minmax(0, 1fr));
+  gap: var(--board-gap);
 }
 
 .slot {
   background: #fff;
   border: 1.5px solid var(--ink);
-  min-height: 44px;
-  display: grid;
-  place-items: center;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   font-family: var(--font-display);
-  font-size: clamp(26px, 5dvh, 44px); /* numerals grow with the cell so tall slots don't read as empty */
+  font-size: clamp(24px, 4.4dvh, 40px);
+  line-height: 1;
   color: var(--ink);
   cursor: pointer;
   position: relative;
@@ -770,6 +776,13 @@ body {
 .slot.answered.wrong {
   background: var(--ink);
   color: var(--paper);
+}
+.slot-unit {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
 }
 .slot .stamp {
   position: absolute;
@@ -1306,13 +1319,8 @@ body {
    ══════════════════════════════════════════════════════════ */
 
 @media (max-width: 600px) {
-  .board-grid {
-    --board-gap: 4px;
-    --head-h: 62px;
-    padding: 4px 8px 0;
-  }
-  .loading-indicator { inset: 4px 8px 0; }
-  .col-label { font-size: 9px; }
+  .board-rows { padding: 4px 12px 0; }
+  .loading-indicator { inset: 4px 12px 0; }
   .sb-team .score { font-size: 36px; }
   .sb-team .name { font-size: 14px; }
   .q-text { font-size: 18px; }
@@ -1410,6 +1418,12 @@ body {
 /* Returning players don't need the pitch; it makes room for the resume card. */
 .has-saved .home-sub { display: none; }
 .has-saved .home-title { margin-bottom: 1.8dvh; }
+@media (max-height: 700px) {
+  /* Short phones: the season line goes too, and the title steps down a size. */
+  .has-saved .home-tagline { display: none; }
+  .has-saved .home-title { font-size: clamp(44px, 8.4dvh, 96px); }
+  .home-cat-row { min-height: 32px; }
+}
 
 .ht-text-button {
   background: transparent;
