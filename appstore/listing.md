@@ -18,15 +18,15 @@ Pass-and-play basketball quiz
 
 Chosen for search: "basketball" and "quiz" are indexed from the subtitle, so they are left out of the keyword field. Alternative with more voice but less search value (30/30): `Two teams. One phone. Game on.`
 
-## Promotional text  (161/170)
+## Promotional text  (155/170)
 
 ```
-Two teams, one phone, 14 questions. Pick your slots, burn your power-ups and settle it at the buzzer. Nearly 400 questions on arenas, history, logos and legends.
+Two teams, one phone, 14 questions. Pick your slots, burn your power-ups and settle it at the buzzer. 350+ questions on arenas, history, logos and legends.
 ```
 
 Promotional text can be changed without a new build; swap it for seasonal copy (playoffs, draft, opening night) whenever you like.
 
-## Description  (1206/4000)
+## Description  (1471/4000)
 
 ```
 Two teams. One phone. Fourteen questions to settle who actually watches the games.
@@ -46,12 +46,16 @@ POWER-UPS
 Each team gets two per game. Double Up puts 2x points on one question. Fifty Fifty wipes out two wrong answers for half the points. Spend them early or save them for the final possession.
 
 A DIFFERENT GAME EVERY TIME
-Nearly 400 questions in the bank, drawn at random, so you never see the same board twice.
+More than 350 questions in the bank, drawn at random, so you never see the same board twice.
+
+PLAY ANYWHERE
+A starter pack of questions is built in, so a game works with no signal at all. Online, the full bank loads in the background.
+
+TIMEOUT? NO PROBLEM
+Matches save as you play. Close the app mid-game and pick up right where you left off. When it's over, share the final score with the group chat.
 
 ARENA SOUND
-Crowd noise, the ref's whistle, the swish of the net, and haptics on every call. Mute it when the game is on in the next room.
-
-Needs an internet connection to load questions.
+Crowd noise, the ref's whistle, the swish of the net, and haptics on the big calls. Mute it when the game is on in the next room.
 
 Drop dimes.
 ```
@@ -76,7 +80,7 @@ Expect 4+. Answer "None" / "No" to every item in the questionnaire: no violence,
 
 ## App Privacy
 
-Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
+Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Saved matches stay in the app's local storage on the device and are never uploaded. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
 
 ## URLs
 
@@ -101,5 +105,5 @@ No screenshot shows a Logo question open. Logo questions are text only (they des
 ## Review notes (for the "Notes" field, optional)
 
 ```
-Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. Questions load over the network.
+Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. A built-in question pack works offline; the full bank loads when online.
 ```
