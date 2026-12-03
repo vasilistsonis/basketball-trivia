@@ -11,13 +11,22 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
   private static let methodChannelName = "hoops_trivia/native"
   private static let connectivityChannelName = "hoops_trivia/connectivity"
 
-  private let haptics = HapticFeedback()
+  private let haptics: HapticFeedback
   private let shareSheet: ShareSheet
   private let sound: SoundEngine
-  private let network = NetworkMonitor()
+  private let network: NetworkMonitor
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let plugin = HoopsNativePlugin(registrar: registrar)
+    let plugin = HoopsNativePlugin(
+      haptics: HapticFeedback(),
+      // The registrar's view controller is the FlutterViewController, whose
+      // view spans the window: Flutter's global logical coordinates are its
+      // points.
+      shareSheet: ShareSheet { [weak registrar] in registrar?.viewController },
+      sound: SoundEngine { asset in
+        Bundle.main.url(forResource: registrar.lookupKey(forAsset: asset), withExtension: nil)
+      },
+      network: NetworkMonitor())
     let methods = FlutterMethodChannel(
       name: methodChannelName, binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(plugin, channel: methods)
@@ -26,13 +35,13 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
     connectivity.setStreamHandler(plugin.network)
   }
 
-  private init(registrar: FlutterPluginRegistrar) {
-    // The registrar's view controller is the FlutterViewController, whose view
-    // spans the window: Flutter's global logical coordinates are its points.
-    shareSheet = ShareSheet { [weak registrar] in registrar?.viewController }
-    sound = SoundEngine { asset in
-      Bundle.main.url(forResource: registrar.lookupKey(forAsset: asset), withExtension: nil)
-    }
+  init(
+    haptics: HapticFeedback, shareSheet: ShareSheet, sound: SoundEngine, network: NetworkMonitor
+  ) {
+    self.haptics = haptics
+    self.shareSheet = shareSheet
+    self.sound = sound
+    self.network = network
     super.init()
   }
 
@@ -85,8 +94,9 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
       details: call.arguments.map { String(describing: $0) })
   }
 
-  /// Reads a share origin, `{x, y, width, height}` in logical pixels.
-  private static func rect(from value: Any) -> CGRect? {
+  /// Reads a share origin, `{x, y, width, height}` in logical pixels, or
+  /// `nil` if it is not one.
+  static func rect(from value: Any) -> CGRect? {
     guard let fields = value as? [String: Any],
       let x = fields["x"] as? Double, let y = fields["y"] as? Double,
       let width = fields["width"] as? Double, let height = fields["height"] as? Double,

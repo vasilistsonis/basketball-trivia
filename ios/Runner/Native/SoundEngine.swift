@@ -15,7 +15,7 @@ import os
 /// can be called from any thread.
 final class SoundEngine {
   /// The effects Dart asks for (`Sfx` in lib/native/sfx.dart).
-  enum Effect: String {
+  enum Effect: String, CaseIterable {
     case intro
     case open
     case correct
@@ -32,7 +32,8 @@ final class SoundEngine {
     }
   }
 
-  private enum Clip: CaseIterable {
+  /// The audio files behind the effects, as Flutter asset paths.
+  enum Clip: CaseIterable {
     case intro, swish, open, correct, swishFallback, wrong, powerUp, finalBuzzer, finalTie
 
     var asset: String {
@@ -52,18 +53,23 @@ final class SoundEngine {
 
   /// swish.m4a holds three different net swishes back to back:
   /// (offset, duration) in seconds.
-  private static let swishCuts: [(offset: Double, duration: Double)] = [
+  static let swishCuts: [(offset: Double, duration: Double)] = [
     (0, 0.5), (0.6, 0.4), (1.1, 0.65),
   ]
   private static let voiceCount = 6
   private static let log = Logger(subsystem: "com.hoopstrivia.app", category: "sound")
 
-  private let queue = DispatchQueue(label: "hoops-trivia.sound", qos: .userInitiated)
-  private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)
+  /// Every effect is mixed in this format: 44.1 kHz stereo.
+  static let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)
+
+  /// The serial queue all engine work runs on.
+  let queue = DispatchQueue(label: "hoops-trivia.sound", qos: .userInitiated)
   private var engine = AVAudioEngine()
   private var voices: [Voice] = []
-  private var clips: [Clip: AVAudioPCMBuffer] = [:]
-  private var swishes: [AVAudioPCMBuffer] = []
+  /// The decoded clips, once loaded. Only touched on `queue`.
+  private(set) var clips: [Clip: AVAudioPCMBuffer] = [:]
+  /// The three cuts of swish.m4a. Only touched on `queue`.
+  private(set) var swishes: [AVAudioPCMBuffer] = []
   private var playCount = 0
   private var observers: [NSObjectProtocol] = []
 
@@ -110,7 +116,9 @@ final class SoundEngine {
 
   // MARK: Playback
 
-  private func layers(for effect: Effect) -> [(buffer: AVAudioPCMBuffer, volume: Float)] {
+  /// What `effect` plays: one or more buffers, each at its own volume.
+  /// Only call on `queue`.
+  func layers(for effect: Effect) -> [(buffer: AVAudioPCMBuffer, volume: Float)] {
     typealias Layer = (buffer: AVAudioPCMBuffer?, volume: Float)
     let layers: [Layer]
     switch effect {
@@ -159,7 +167,7 @@ final class SoundEngine {
 
   /// A clip that fails to load is skipped: that effect stays silent.
   private func load(_ urls: [Clip: URL]) {
-    guard let format else { return }
+    guard let format = Self.format else { return }
     for clip in Clip.allCases {
       if let buffer = Self.decode(urls[clip], to: format) {
         clips[clip] = buffer
@@ -176,7 +184,7 @@ final class SoundEngine {
   /// web app's master compressor, it keeps layered sounds (a swish over the
   /// arpeggio) loud without clipping.
   private func buildGraph() {
-    guard let format else { return }
+    guard let format = Self.format else { return }
     let submix = AVAudioMixerNode()
     let limiter = AVAudioUnitEffect(
       audioComponentDescription: AudioComponentDescription(
@@ -257,7 +265,7 @@ final class SoundEngine {
   // MARK: Decoding
 
   /// Reads a whole audio file and converts it to `format`.
-  private static func decode(_ url: URL?, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+  static func decode(_ url: URL?, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
     guard let url,
       let file = try? AVAudioFile(forReading: url),
       let frames = AVAudioFrameCount(exactly: file.length),
@@ -267,7 +275,7 @@ final class SoundEngine {
     return convert(source, to: format)
   }
 
-  private static func convert(_ source: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+  static func convert(_ source: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
     if source.format == format { return source }
     guard let converter = AVAudioConverter(from: source.format, to: format) else { return nil }
     if source.format.channelCount == 1 {
@@ -294,7 +302,7 @@ final class SoundEngine {
   }
 
   /// Copies `duration` seconds from `offset` out of `buffer`.
-  private static func slice(_ buffer: AVAudioPCMBuffer, offset: Double, duration: Double) -> AVAudioPCMBuffer? {
+  static func slice(_ buffer: AVAudioPCMBuffer, offset: Double, duration: Double) -> AVAudioPCMBuffer? {
     let rate = buffer.format.sampleRate
     guard
       let start = AVAudioFrameCount(exactly: (offset * rate).rounded()),

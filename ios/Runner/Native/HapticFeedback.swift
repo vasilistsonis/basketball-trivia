@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 final class HapticFeedback {
   /// The kinds Dart asks for (`Haptics` in lib/native/haptics.dart).
-  enum Kind: String {
+  enum Kind: String, CaseIterable {
     case select
     case correct
     case wrong
