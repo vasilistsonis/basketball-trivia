@@ -83,7 +83,8 @@ screenshots live in `appstore/`.
 
 ```bash
 dart run tool/seed.dart --dry-run   # validate and count per slot; no network
-dart run tool/seed.dart             # replace every row in Supabase
+dart run tool/seed.dart             # seed an empty table
+dart run tool/seed.dart --force     # DELETE every row, then insert the seed
 ```
 
 The table is defined in `supabase/schema.sql` and the seed bank in
@@ -93,7 +94,11 @@ variables win. It checks every question against the board before sending
 anything: slot, category and points, four distinct options, the answer index,
 and unique question text. It refuses to run without a service-role key.
 
-**Warning:** seeding replaces all rows with a `DELETE` followed by an
+The tool refuses to run when the table already has rows, or when it cannot
+count them. The live bank is larger than the seed bank, so `--force` loses
+questions that exist nowhere in this repository.
+
+**Warning:** `--force` replaces all rows with a `DELETE` followed by an
 `INSERT`, and the two steps are not atomic.
 
 ## Security model

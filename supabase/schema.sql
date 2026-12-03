@@ -18,6 +18,9 @@ create index if not exists idx_questions_category on public.questions(category);
 create index if not exists idx_questions_points on public.questions(points);
 
 grant usage on schema public to anon, authenticated, service_role;
+-- Supabase's default privileges also hand these roles TRUNCATE, REFERENCES
+-- and TRIGGER on new tables; the app only ever reads.
+revoke all on public.questions from anon, authenticated;
 grant select on public.questions to anon, authenticated;
 grant select, insert, update, delete on public.questions to service_role;
 grant usage, select on sequence public.questions_id_seq to service_role;

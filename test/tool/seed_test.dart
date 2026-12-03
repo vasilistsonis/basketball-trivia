@@ -297,14 +297,14 @@ void main() {
     );
     final questions = [question(), question(text: 'Which arena?')];
 
-    test('deletes every row, then inserts the bank in one request', () async {
+    test('with force, deletes every row, then inserts the bank', () async {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
         requests.add(request);
         return http.Response('', request.method == 'DELETE' ? 204 : 201);
       });
 
-      await replaceQuestions(client, target, questions);
+      await replaceQuestions(client, target, questions, force: true);
 
       expect(requests.map((r) => '${r.method} ${r.url}'), [
         'DELETE https://ref.supabase.co/rest/v1/questions?id=not.is.null',
@@ -330,7 +330,7 @@ void main() {
       });
 
       await expectLater(
-        replaceQuestions(client, target, questions),
+        replaceQuestions(client, target, questions, force: true),
         throwsA(
           isA<SeedException>().having(
             (e) => e.message,
@@ -340,6 +340,79 @@ void main() {
         ),
       );
       expect(methods, ['DELETE']);
+    });
+
+    /// A table that answers the row count with [status] and [contentRange].
+    MockClient table(
+      List<http.Request> requests, {
+      String? contentRange,
+      int status = 200,
+    }) => MockClient((request) async {
+      requests.add(request);
+      if (request.method != 'GET') {
+        return http.Response('', request.method == 'DELETE' ? 204 : 201);
+      }
+      return http.Response(
+        '[]',
+        status,
+        headers: {'content-range': ?contentRange},
+      );
+    });
+
+    Matcher refusal(String text) => throwsA(
+      isA<SeedException>().having((e) => e.message, 'message', contains(text)),
+    );
+
+    test('without force, seeds a table that has no rows', () async {
+      final requests = <http.Request>[];
+
+      await replaceQuestions(
+        table(requests, contentRange: '*/0'),
+        target,
+        questions,
+      );
+
+      expect(requests.map((r) => r.method), ['GET', 'DELETE', 'POST']);
+      expect(
+        '${requests.first.url}',
+        'https://ref.supabase.co/rest/v1/questions?select=id&limit=1',
+      );
+      expect(requests.first.headers['Prefer'], 'count=exact');
+    });
+
+    test('without force, refuses to touch a table that has rows', () async {
+      final requests = <http.Request>[];
+
+      await expectLater(
+        replaceQuestions(
+          table(requests, contentRange: '0-0/908', status: 206),
+          target,
+          questions,
+        ),
+        refusal('already holds 908 rows'),
+      );
+      expect(requests.map((r) => r.method), ['GET']);
+    });
+
+    test('without force, refuses when the rows cannot be counted', () async {
+      for (final contentRange in [null, '0-0/*', 'nonsense']) {
+        final requests = <http.Request>[];
+        await expectLater(
+          replaceQuestions(
+            table(requests, contentRange: contentRange),
+            target,
+            questions,
+          ),
+          refusal('Could not count the rows'),
+        );
+        expect(requests.map((r) => r.method), ['GET']);
+      }
+      final requests = <http.Request>[];
+      await expectLater(
+        replaceQuestions(table(requests, status: 404), target, questions),
+        refusal('Supabase request failed (404)'),
+      );
+      expect(requests.map((r) => r.method), ['GET']);
     });
   });
 }

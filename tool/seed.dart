@@ -1,7 +1,11 @@
 /// Replaces the Supabase `questions` table with the seed bank.
 ///
-///     dart run tool/seed.dart            validate, then DELETE and INSERT
+///     dart run tool/seed.dart            seed an empty table
+///     dart run tool/seed.dart --force    DELETE every row, then INSERT
 ///     dart run tool/seed.dart --dry-run  validate and count; no network
+///
+/// Without --force the tool refuses to run when `questions` already has rows,
+/// or when it cannot count them: the live bank is larger than the seed.
 ///
 /// Reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from the environment or
 /// from the project's .env (real environment variables win). This is a local
@@ -183,14 +187,18 @@ bool _isServiceRoleKey(String key) {
 /// PostgREST calls as the legacy server: DELETE all rows, then one bulk
 /// INSERT.
 ///
+/// Unless [force] is set, the rows are counted first and nothing is changed
+/// when there are any, or when the count cannot be read.
+///
 /// The pair is not atomic: if the INSERT fails the table stays empty until
 /// the next run, and the app keeps playing from its bundled bank and its
 /// cached copy.
 Future<void> replaceQuestions(
   http.Client client,
   SeedTarget target,
-  List<SeedQuestion> questions,
-) async {
+  List<SeedQuestion> questions, {
+  bool force = false,
+}) async {
   final headers = {
     'apikey': target.serviceKey,
     'Authorization': 'Bearer ${target.serviceKey}',
@@ -198,6 +206,21 @@ Future<void> replaceQuestions(
   };
   Uri rest(String path) => Uri.parse('${target.url}/rest/v1/$path');
 
+  if (!force) {
+    final existing = await _countRows(
+      client.get(
+        rest('questions?select=id&limit=1'),
+        headers: {...headers, 'Prefer': 'count=exact'},
+      ),
+    );
+    if (existing > 0) {
+      throw SeedException(
+        'The questions table already holds $existing rows. Seeding would '
+        'delete all of them and insert ${questions.length}. Nothing was '
+        'changed. Pass --force to replace them anyway.',
+      );
+    }
+  }
   await _expectSuccess(
     client.delete(rest('questions?id=not.is.null'), headers: headers),
   );
@@ -211,13 +234,27 @@ Future<void> replaceQuestions(
   );
 }
 
-Future<void> _expectSuccess(Future<http.Response> request) async {
+Future<http.Response> _expectSuccess(Future<http.Response> request) async {
   final response = await request;
   if (response.statusCode case < 200 || >= 300) {
     throw SeedException(
       'Supabase request failed (${response.statusCode}): ${response.body}',
     );
   }
+  return response;
+}
+
+/// The total of a `Content-Range: 0-0/908` (or `*/0`) header.
+Future<int> _countRows(Future<http.Response> request) async {
+  final response = await _expectSuccess(request);
+  final total = response.headers['content-range']?.split('/').last;
+  final count = int.tryParse(total ?? '');
+  if (count == null || count < 0) {
+    throw const SeedException(
+      'Could not count the rows in questions, so nothing was changed.',
+    );
+  }
+  return count;
 }
 
 /// A seeding failure, with a message meant for the terminal.
@@ -231,16 +268,16 @@ final class SeedException implements Exception {
 }
 
 Future<void> main(List<String> arguments) async {
-  final dryRun = switch (arguments) {
-    [] => false,
-    ['--dry-run'] => true,
-    _ => null,
+  final known = switch (arguments) {
+    [] || ['--dry-run'] || ['--force'] => true,
+    _ => false,
   };
-  if (dryRun == null) {
-    stderr.writeln('Usage: dart run tool/seed.dart [--dry-run]');
+  if (!known) {
+    stderr.writeln('Usage: dart run tool/seed.dart [--dry-run | --force]');
     exitCode = 64;
     return;
   }
+  final dryRun = arguments.contains('--dry-run');
 
   final problems = validateQuestions(seedQuestions);
   if (problems.isNotEmpty) {
@@ -262,7 +299,12 @@ Future<void> main(List<String> arguments) async {
         environment: Platform.environment,
         dotenv: _readDotenv(),
       );
-      await replaceQuestions(client, target, seedQuestions);
+      await replaceQuestions(
+        client,
+        target,
+        seedQuestions,
+        force: arguments.contains('--force'),
+      );
     } on SeedException catch (error) {
       stderr.writeln(error.message);
       exitCode = 1;
