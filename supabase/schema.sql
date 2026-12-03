@@ -10,8 +10,17 @@ create table if not exists public.questions (
   option_d text not null,
   correct_index integer not null check (correct_index between 0 and 3),
   image_url text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- The question's original topic (players, records, rules, draft, ...),
+  -- kept when it is filed under one of the board's categories.
+  topic text,
+  -- Domestic-league questions only: GR, ES, IT, FR, TR or DE.
+  region text
 );
+
+-- Columns added after the table was first created.
+alter table public.questions add column if not exists topic text;
+alter table public.questions add column if not exists region text;
 
 create index if not exists idx_questions_slot_key on public.questions(slot_key);
 create index if not exists idx_questions_category on public.questions(category);
