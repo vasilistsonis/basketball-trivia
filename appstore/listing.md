@@ -80,7 +80,7 @@ Expect 4+. Answer "None" / "No" to every item in the questionnaire: no violence,
 
 ## App Privacy
 
-Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Saved matches stay in the app's local storage on the device and are never uploaded. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
+Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Saved matches are stored as files in the app's own container on the device and are never uploaded. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
 
 ## URLs
 
@@ -102,8 +102,8 @@ One caption per screenshot in `appstore/screenshots/` (1320×2868, the required 
 
 No screenshot shows a Logo question open. Logo questions are text only (they describe a crest; no team artwork is shown anywhere in the app).
 
-## Review notes (for the "Notes" field, optional)
+## Review notes (for the "Notes" field, optional)  (348/4000)
 
 ```
-Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. A built-in question pack works offline; the full bank loads when online.
+Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. A built-in question pack works offline; the full bank loads when online. The app is built natively for iOS with Flutter and Swift and contains no web views.
 ```
