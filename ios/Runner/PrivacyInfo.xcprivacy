@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<!-- The app's own code: no tracking, no collected data, no required-reason
-	     APIs. Capacitor and its plugins ship their own manifests. -->
+	     APIs (the Swift layer in Runner/Native times sounds with DispatchTime and
+	     keeps no preferences in UserDefaults). Flutter.framework and the plugins
+	     ship their own manifests. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>

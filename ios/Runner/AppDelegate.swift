@@ -12,5 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // The app's own platform layer (ios/Runner/Native).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HoopsNativePlugin") {
+      HoopsNativePlugin.register(with: registrar)
+    }
   }
 }
