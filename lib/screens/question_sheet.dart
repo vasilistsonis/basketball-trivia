@@ -146,7 +146,9 @@ class _QuestionSheetState extends State<QuestionSheet> {
             if (imageUrl != null) _QuestionImage(url: imageUrl),
             _QuestionText(question.question),
             Padding(
-              padding: EdgeInsets.only(bottom: HoopsLayout.dvh(context, 1.6)),
+              padding: EdgeInsets.only(
+                bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.6)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
@@ -239,7 +241,9 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: HoopsLayout.dvh(context, 1.2)),
+    padding: EdgeInsets.only(
+      bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.2)),
+    ),
     child: Row(
       spacing: 8,
       children: [
@@ -346,8 +350,8 @@ class _QuestionText extends StatelessWidget {
         : HoopsLayout.clampDvh(context, 17, 2.5, 22);
     return Padding(
       padding: EdgeInsets.only(
-        top: HoopsLayout.dvh(context, 0.8),
-        bottom: HoopsLayout.dvh(context, 1.8),
+        top: HoopsLayout.gap(context, HoopsLayout.dvh(context, 0.8)),
+        bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.8)),
       ),
       child: Text(
         text,
@@ -538,7 +542,10 @@ class _OptionFace extends StatelessWidget {
           curve: HoopsMotion.ease,
           padding: EdgeInsets.symmetric(
             horizontal: 14,
-            vertical: HoopsLayout.clampDvh(context, 9, 1.5, 14),
+            vertical: HoopsLayout.gap(
+              context,
+              HoopsLayout.clampDvh(context, 9, 1.5, 14),
+            ),
           ),
           decoration: BoxDecoration(
             color: look.fill,
@@ -779,7 +786,9 @@ class _PowerUps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: HoopsLayout.dvh(context, 1.4)),
+    padding: EdgeInsets.only(
+      bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.4)),
+    ),
     child: IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -953,7 +962,9 @@ class _Verdict extends StatelessWidget {
         ? (HoopsColors.court, HoopsColors.white)
         : (HoopsColors.ink, HoopsColors.paper);
     return Padding(
-      padding: EdgeInsets.only(bottom: HoopsLayout.dvh(context, 1.2)),
+      padding: EdgeInsets.only(
+        bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.2)),
+      ),
       child: Entrance(
         keyframes: reduced ? Keyframes.fadeIn : Keyframes.resultSlam,
         duration: Duration(milliseconds: reduced ? 200 : 350),
@@ -964,7 +975,10 @@ class _Verdict extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: 14,
-              vertical: HoopsLayout.clampDvh(context, 8, 1.4, 12),
+              vertical: HoopsLayout.gap(
+                context,
+                HoopsLayout.clampDvh(context, 8, 1.4, 12),
+              ),
             ),
             decoration: BoxDecoration(
               color: fill,

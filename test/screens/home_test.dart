@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoops_trivia/app.dart' show DynamicType;
 import 'package:hoops_trivia/game/catalog.dart';
 import 'package:hoops_trivia/game/game_controller.dart';
 import 'package:hoops_trivia/game/game_scope.dart';
@@ -85,19 +87,50 @@ GameState finishedMatch() {
   return state;
 }
 
+/// Home as the app shows it, Dynamic Type included, with [textScale] as the
+/// player's text size.
 Future<void> showHome(
   WidgetTester tester,
   GameController controller, {
   Size size = iPhone,
   double textScale = 1,
+  Sfx? sfx,
 }) async {
   useScreen(tester, size: size);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
-    app(GameScope(controller: controller, child: const HomeScreen())),
+    app(
+      DynamicType(
+        child: GameScope(
+          controller: controller,
+          child: HomeScreen(sfx: sfx),
+        ),
+      ),
+    ),
   );
   await tester.pumpAndSettle();
+}
+
+/// How many lines [finder]'s text lays out on.
+int lineCount(WidgetTester tester, Finder finder) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find
+        .descendant(
+          of: finder,
+          matching: find.byType(RichText),
+          matchRoot: true,
+        )
+        .first,
+  );
+  final text = paragraph.text.toPlainText();
+  return paragraph
+      .getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )
+      .map((box) => box.top)
+      .toSet()
+      .length;
 }
 
 void main() {
@@ -108,13 +141,13 @@ void main() {
 
   tearDown(() => Sfx.instance.setMuted(false));
 
-  // First in the file: the launch sound plays once per app session, and
-  // this file is one session.
   testWidgets('plays the launch sound once per session', (tester) async {
     simulateNativeLayer();
     final calls = mockNativeMethods();
+    // A session of its own, whatever earlier tests played.
+    final session = Sfx.forTesting();
     final controller = newController();
-    await showHome(tester, controller);
+    await showHome(tester, controller, sfx: session);
 
     bool isIntro(MethodCall call) =>
         call.method == 'playSound' && call.arguments == 'intro';
@@ -122,7 +155,7 @@ void main() {
 
     // Back on Home after a trip to the roster: no second launch sound.
     await tester.pumpWidget(const SizedBox.shrink());
-    await showHome(tester, controller);
+    await showHome(tester, controller, sfx: session);
     expect(calls.where(isIntro), hasLength(1));
   });
 
@@ -335,6 +368,29 @@ void main() {
       expect(tester.getSize(find.text('DROP')).height, greaterThan(compact));
     });
 
+    testWidgets('larger text makes a phone short sooner: the season line '
+        'goes even without a saved match', (tester) async {
+      for (final (size, textScale, kept) in [
+        (iPhoneSE, 1.0, true),
+        (iPhoneSE, 19 / 17, false),
+        (const Size(390, 844), 21 / 17, false),
+        (const Size(390, 844), 19 / 17, true),
+        (iPhone, 1.3, true),
+      ]) {
+        await showHome(
+          tester,
+          newController(),
+          size: size,
+          textScale: textScale,
+        );
+        expect(
+          find.text('SEASON 26 · VOL. 01'),
+          kept ? findsOneWidget : findsNothing,
+          reason: '$size at $textScale',
+        );
+      }
+    });
+
     testWidgets('tall phones keep the season line with a saved match', (
       tester,
     ) async {
@@ -369,7 +425,9 @@ void main() {
     });
   });
 
-  testWidgets('a storage problem shows its warning', (tester) async {
+  testWidgets('a storage problem shows its warning, which VoiceOver '
+      'announces', (tester) async {
+    final semantics = tester.ensureSemantics();
     final controller = newController(storage: FullStorage());
     controller
       ..dispatch(const StartSetup())
@@ -378,6 +436,12 @@ void main() {
     await showHome(tester, controller);
 
     expect(find.text(storageWarningMessage), findsOneWidget);
+    // Legacy Home gave it role="status".
+    expect(
+      tester.getSemantics(find.byType(Notice)),
+      isSemantics(label: storageWarningMessage, isLiveRegion: true),
+    );
+    semantics.dispose();
   });
 
   testWidgets('the sound toggle mutes and unmutes', (tester) async {
@@ -448,16 +512,52 @@ void main() {
     }
   });
 
-  testWidgets('survives the largest text size the app allows', (tester) async {
+  testWidgets('at the largest text size the app allows, the way in stays on '
+      'screen and the rest scrolls into view', (tester) async {
     await showHome(
       tester,
       newController(storage: savedMatch(matchInProgress())),
       size: iPhoneSE,
-      textScale: 1.3,
+      textScale: 2,
     );
 
+    // No scrolling needed to carry on or start over.
+    for (final label in ['RESUME', 'NEW GAME']) {
+      expect(
+        tester.getRect(find.text(label)).bottom,
+        lessThanOrEqualTo(iPhoneSE.height - 34),
+        reason: label,
+      );
+      expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+    }
     await tester.ensureVisible(find.text('PRIVACY'));
     await tester.pumpAndSettle();
     expect(find.text('PRIVACY').hitTestable(), findsOneWidget);
   });
+
+  // 320 pt: the iPhone SE (1st generation), an SE or mini with Display
+  // Zoom, iPad Slide Over.
+  for (final textScale in [1.0, 19 / 17, 1.3]) {
+    testWidgets('on a 320 pt screen at ${(textScale * 100).round()} % text, '
+        'the stat labels never break mid-word', (tester) async {
+      await showHome(
+        tester,
+        newController(),
+        size: const Size(320, 568),
+        textScale: textScale,
+      );
+
+      for (final label in ['QUESTIONS', 'CATEGORIES', 'POWER-UPS']) {
+        expect(lineCount(tester, find.text(label)), 1, reason: label);
+        final column = tester.getRect(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Column))
+              .first,
+        );
+        final shown = tester.getRect(find.text(label));
+        expect(shown.left, greaterThanOrEqualTo(column.left - 0.01));
+        expect(shown.right, lessThanOrEqualTo(column.right + 0.01));
+      }
+    });
+  }
 }

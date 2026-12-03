@@ -576,6 +576,35 @@ void main() {
       expect(find.text('TIME OUT.'), findsNothing);
       expect(find.text('phase: home'), findsOneWidget);
     });
+
+    // Legacy `.pause-actions { gap: 10px }` and `.ht-text-button
+    // { min-height: 36px }`: the sheet keeps its height, and the gap makes
+    // up a 46 pt target.
+    testWidgets('Save & Exit keeps its legacy size, and the gap above it '
+        'takes taps too', (tester) async {
+      final controller = _newController();
+      await _pumpBoard(tester, controller);
+      await pause(tester);
+
+      final link = tester.getRect(
+        find.ancestor(
+          of: find.text('SAVE & EXIT'),
+          matching: find.byType(HoopsTextButton),
+        ),
+      );
+      final rules = tester.getRect(
+        find.ancestor(
+          of: find.text('HOW TO PLAY'),
+          matching: find.byType(GhostButton),
+        ),
+      );
+      expect(link.height, 36);
+      expect(link.top - rules.bottom, 10);
+
+      await tester.tapAt(Offset(link.center.dx, link.top - 9));
+      await _settleSheet(tester);
+      expect(controller.state.phase, GamePhase.home);
+    });
   });
 
   testWidgets('the board stays put while a question comes and goes', (

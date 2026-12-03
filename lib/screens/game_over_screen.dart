@@ -97,25 +97,36 @@ class _GameOverScreenState extends State<GameOverScreen> {
             padding: const EdgeInsets.symmetric(horizontal: HoopsLayout.gutter),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
               children: [
-                PrimaryButton(
-                  label: 'Run It Back',
-                  tone: ButtonTone.orange,
-                  onPressed: () => controller.dispatch(const StartSetup()),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    PrimaryButton(
+                      label: 'Run It Back',
+                      tone: ButtonTone.orange,
+                      onPressed: () => controller.dispatch(const StartSetup()),
+                    ),
+                    GhostButton(
+                      key: _shareButton,
+                      label: _sharing ? 'Opening share…' : 'Share Result',
+                      light: true,
+                      onPressed: _sharing ? null : _share,
+                    ),
+                    if (_shareStatus.isNotEmpty) _ShareStatus(_shareStatus),
+                  ],
                 ),
-                GhostButton(
-                  key: _shareButton,
-                  label: _sharing ? 'Opening share…' : 'Share Result',
-                  light: true,
-                  onPressed: _sharing ? null : _share,
-                ),
-                if (_shareStatus.isNotEmpty) _ShareStatus(_shareStatus),
-                Center(
-                  child: HoopsTextButton(
-                    label: 'Back to Home',
-                    light: true,
-                    onPressed: () => controller.dispatch(const GoHome()),
+                // The link keeps its legacy 36 pt, so the actions sit where
+                // they did, and the 8 pt gap above it takes taps too, for a
+                // 44 pt target.
+                HitSlop(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Center(
+                    child: HoopsTextButton(
+                      label: 'Back to Home',
+                      light: true,
+                      onPressed: () => controller.dispatch(const GoHome()),
+                    ),
                   ),
                 ),
               ],
@@ -228,7 +239,7 @@ class _Headline extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             HoopsLayout.gutter,
-            HoopsLayout.dvh(context, 1.6),
+            HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.6)),
             HoopsLayout.gutter,
             0,
           ),
@@ -298,7 +309,7 @@ class _FinalScores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = HoopsLayout.dvh(context, 2.4);
+    final gap = HoopsLayout.gap(context, HoopsLayout.dvh(context, 2.4));
     return Entrance(
       duration: _rise,
       delay: const Duration(milliseconds: 700),
@@ -357,7 +368,10 @@ class _FinalRow extends StatelessWidget {
       color: winner ? const Color.fromRGBO(232, 93, 30, 0.12) : null,
       padding: EdgeInsets.symmetric(
         horizontal: 16,
-        vertical: HoopsLayout.clampDvh(context, 8, 1.5, 14),
+        vertical: HoopsLayout.gap(
+          context,
+          HoopsLayout.clampDvh(context, 8, 1.5, 14),
+        ),
       ),
       child: MergeSemantics(
         child: Row(
@@ -473,7 +487,7 @@ class _Stats extends StatelessWidget {
         HoopsLayout.gutter,
         0,
         HoopsLayout.gutter,
-        HoopsLayout.dvh(context, 2),
+        HoopsLayout.gap(context, HoopsLayout.dvh(context, 2)),
       ),
       decoration: const BoxDecoration(
         border: Border(top: _rule, bottom: _rule),
@@ -509,9 +523,9 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(
       4,
-      HoopsLayout.dvh(context, 1.2),
+      HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.2)),
       4,
-      HoopsLayout.dvh(context, 1),
+      HoopsLayout.gap(context, HoopsLayout.dvh(context, 1)),
     ),
     decoration: first
         ? null

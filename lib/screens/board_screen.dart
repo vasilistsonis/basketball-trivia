@@ -714,11 +714,15 @@ class _PauseSheet extends StatelessWidget {
           label: 'How to Play',
           onPressed: () => choose(_PauseChoice.rules),
         ),
-        const SizedBox(height: 10),
-        Center(
-          child: HoopsTextButton(
-            label: 'Save & Exit',
-            onPressed: () => choose(_PauseChoice.saveAndExit),
+        // The link keeps its legacy 36 pt, so the sheet keeps its height,
+        // and the 10 pt gap above it takes taps too.
+        HitSlop(
+          padding: const EdgeInsets.only(top: 10),
+          child: Center(
+            child: HoopsTextButton(
+              label: 'Save & Exit',
+              onPressed: () => choose(_PauseChoice.saveAndExit),
+            ),
           ),
         ),
       ],

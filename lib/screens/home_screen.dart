@@ -14,7 +14,11 @@ import 'info_sheet.dart';
 /// The cover of the app (`Home.tsx`): the title, the saved match or a fresh
 /// start, the numbers, and the five categories, each with a preview.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.sfx});
+
+  /// Plays the launch sound; [Sfx.instance], the app's session, unless a
+  /// test brings a session of its own.
+  final Sfx? sfx;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -35,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // The launch sound plays once per app session (Sfx keeps count), not on
     // every return to Home.
     if (GameScope.of(context).state.categories.isNotEmpty) {
-      Sfx.instance.launch();
+      (widget.sfx ?? Sfx.instance).launch();
     }
   }
 
@@ -78,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
         HitSlop(
           padding: EdgeInsets.fromLTRB(
             HoopsLayout.gutter,
-            HoopsLayout.dvh(context, 0.6),
+            _spacing(context, HoopsLayout.dvh(context, 0.6)),
             HoopsLayout.gutter,
             0,
           ),
@@ -93,6 +97,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+/// [space], one of the cover's screen-relative gaps, given back to the text
+/// as Dynamic Type makes it larger, so more of the cover fits
+/// ([HoopsLayout.gap]).
+double _spacing(BuildContext context, double space) =>
+    HoopsLayout.gap(context, space);
+
+/// Whether the screen is short for its text: a short phone
+/// ([HoopsLayout.isShort]), or one whose height holds no more lines of the
+/// larger text than a short phone holds at the default size.
+bool _isShort(BuildContext context) =>
+    HoopsLayout.gap(context, MediaQuery.sizeOf(context).height) <=
+    HoopsLayout.shortScreenHeight;
 
 /// `.home-hero`: the season line, the title, the pitch and the way in,
 /// with the court lines behind.
@@ -116,9 +133,11 @@ class _Hero extends StatelessWidget {
     final savedGame = this.savedGame;
     final storageWarning = this.storageWarning;
     final hasSaved = savedGame != null;
-    // Short phones with a saved match: the season line goes, and the title
-    // steps down a size, so the resume card still fits.
-    final compact = hasSaved && HoopsLayout.isShort(context);
+    // Short phones with a saved match, or with larger text: the season line
+    // goes, and the title steps down a size, so the resume card, or the
+    // larger text, still fits.
+    final compact =
+        _isShort(context) && (hasSaved || HoopsLayout.textScale(context) > 1);
     final titleSize = compact
         ? HoopsLayout.clampDvh(context, 44, 8.4, 96)
         : HoopsLayout.clampDvh(context, 52, 10, 96);
@@ -128,9 +147,9 @@ class _Hero extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             HoopsLayout.gutter,
-            HoopsLayout.dvh(context, 1),
+            _spacing(context, HoopsLayout.dvh(context, 1)),
             HoopsLayout.gutter,
-            HoopsLayout.dvh(context, 1.8),
+            _spacing(context, HoopsLayout.dvh(context, 1.8)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,7 +157,7 @@ class _Hero extends StatelessWidget {
               if (!compact)
                 Padding(
                   padding: EdgeInsets.only(
-                    bottom: HoopsLayout.dvh(context, 1.4),
+                    bottom: _spacing(context, HoopsLayout.dvh(context, 1.4)),
                   ),
                   child: const Entrance(
                     duration: Duration(milliseconds: 350),
@@ -148,7 +167,10 @@ class _Hero extends StatelessWidget {
                 ),
               Padding(
                 padding: EdgeInsets.only(
-                  bottom: HoopsLayout.dvh(context, hasSaved ? 1.8 : 1.4),
+                  bottom: _spacing(
+                    context,
+                    HoopsLayout.dvh(context, hasSaved ? 1.8 : 1.4),
+                  ),
                 ),
                 child: Entrance(
                   keyframes: Keyframes.titleReveal,
@@ -164,7 +186,7 @@ class _Hero extends StatelessWidget {
                   delay: const Duration(milliseconds: 300),
                   child: Padding(
                     padding: EdgeInsets.only(
-                      bottom: HoopsLayout.dvh(context, 2.2),
+                      bottom: _spacing(context, HoopsLayout.dvh(context, 2.2)),
                     ),
                     child: const _Pitch(
                       'Two teams. Five categories. One scoreboard. Pick your '
@@ -187,7 +209,8 @@ class _Hero extends StatelessWidget {
                   tone: ButtonTone.orange,
                   onPressed: onStart,
                 ),
-              if (storageWarning != null) Notice(storageWarning),
+              if (storageWarning != null)
+                Notice(storageWarning, liveRegion: true),
             ],
           ),
         ),
@@ -296,7 +319,9 @@ class _ResumeCard extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: 15.5,
-            vertical: HoopsLayout.clampDvh(context, 10, 1.4, 14) + 1.5,
+            vertical:
+                _spacing(context, HoopsLayout.clampDvh(context, 10, 1.4, 14)) +
+                1.5,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,8 +344,8 @@ class _ResumeCard extends StatelessWidget {
               ),
               Padding(
                 padding: EdgeInsets.only(
-                  top: HoopsLayout.dvh(context, 0.8),
-                  bottom: HoopsLayout.dvh(context, 1.2),
+                  top: _spacing(context, HoopsLayout.dvh(context, 0.8)),
+                  bottom: _spacing(context, HoopsLayout.dvh(context, 1.2)),
                 ),
                 child: _ResumeScore(teams: match.teams),
               ),
@@ -429,7 +454,7 @@ class _Stats extends StatelessWidget {
         HoopsLayout.gutter,
         0,
         HoopsLayout.gutter,
-        HoopsLayout.dvh(context, 1.6),
+        _spacing(context, HoopsLayout.dvh(context, 1.6)),
       ),
       child: Entrance(
         delay: const Duration(milliseconds: 400),
@@ -485,9 +510,9 @@ class _Stat extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           divided ? 11 : 10,
-          HoopsLayout.dvh(context, 1.2),
+          _spacing(context, HoopsLayout.dvh(context, 1.2)),
           10,
-          HoopsLayout.dvh(context, 1),
+          _spacing(context, HoopsLayout.dvh(context, 1)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -505,7 +530,14 @@ class _Stat extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            MonoText(label, size: 9, tracking: 0.18),
+            // One word on one line: a label too wide for its column, which
+            // only larger text on a 320 pt screen makes, shrinks to fit
+            // rather than breaking mid-word.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: MonoText(label, size: 9, tracking: 0.18, maxLines: 1),
+            ),
           ],
         ),
       ),
@@ -523,7 +555,7 @@ class _CategoriesHeading extends StatelessWidget {
       HoopsLayout.gutter,
       0,
       HoopsLayout.gutter,
-      HoopsLayout.dvh(context, 0.8),
+      _spacing(context, HoopsLayout.dvh(context, 0.8)),
     ),
     child: const Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -548,7 +580,7 @@ class _CategoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minHeight = HoopsLayout.isShort(context) ? 32.0 : 36.0;
+    final minHeight = _isShort(context) ? 32.0 : 36.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: HoopsLayout.gutter),
       child: Column(

@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoops_trivia/game/game_controller.dart';
 import 'package:hoops_trivia/game/game_scope.dart';
@@ -53,8 +52,29 @@ String shownName(WidgetTester tester, int team) =>
         )
         .renderEditable
         .text
-        ?.toPlainText() ??
+        ?.toPlainText(includeSemanticsLabels: false) ??
     '';
+
+/// What [team]'s name field holds.
+TextEditingValue nameOf(WidgetTester tester, int team) =>
+    tester.widget<CupertinoTextField>(field(team)).controller!.value;
+
+/// Sends the focused field an edit the way the iOS keyboard does: [text]
+/// with the caret at [caret], then [rest] after it.
+Future<void> edit(
+  WidgetTester tester,
+  String text, {
+  int? caret,
+  String rest = '',
+}) async {
+  tester.testTextInput.updateEditingValue(
+    TextEditingValue(
+      text: '$text$rest',
+      selection: TextSelection.collapsed(offset: caret ?? text.length),
+    ),
+  );
+  await tester.pump();
+}
 
 bool hasFocus(WidgetTester tester, int team) =>
     tester.widget<CupertinoTextField>(field(team)).focusNode?.hasFocus ?? false;
@@ -120,16 +140,7 @@ void main() {
     expect(input.enableSuggestions, isFalse);
     expect(input.textInputAction, TextInputAction.done);
     expect(input.keyboardAppearance, Brightness.light);
-    expect(
-      input.inputFormatters,
-      contains(
-        isA<LengthLimitingTextInputFormatter>().having(
-          (formatter) => formatter.maxLength,
-          'maxLength',
-          16,
-        ),
-      ),
-    );
+    expect(input.inputFormatters, hasLength(1));
   });
 
   testWidgets('names keep their typed case and are drawn in capitals', (
@@ -153,10 +164,177 @@ void main() {
     await tester.enterText(field(0), 'Twenty characters!!!');
     await tester.pump();
 
+    expect(nameOf(tester, 0).text, 'Twenty character');
+  });
+
+  // The legacy `<input maxLength={16}>` counted UTF-16 code units, as
+  // WebKit does, and never split a character.
+  group('16 characters as WebKit counts them', () {
+    const ball = '🏀', flag = '🇬🇷', grin = '😀';
+    const family = '👨‍👩‍👧‍👦';
+
+    for (final (typed, held) in [
+      ('A${ball * 15}', 'A${ball * 7}'),
+      ('${grin * 15}1', grin * 8),
+      (flag * 20, flag * 4),
+      ('${family * 2}AB', family),
+      ('Dime Squad $ball$ball', 'Dime Squad $ball$ball'),
+    ]) {
+      testWidgets('"$typed" is held as "$held"', (tester) async {
+        await showSetup(tester);
+
+        await tester.enterText(field(0), typed);
+        await tester.pump();
+
+        expect(nameOf(tester, 0).text, held);
+        expect(held.length, lessThanOrEqualTo(16));
+      });
+    }
+
+    testWidgets('a full field takes no more, wherever the caret is', (
+      tester,
+    ) async {
+      await showSetup(tester);
+      await focusName(tester, 0);
+      await edit(tester, 'Sixteen Letters!', caret: 3);
+
+      await edit(tester, 'SixX', caret: 4, rest: 'teen Letters!');
+
+      expect(nameOf(tester, 0).text, 'Sixteen Letters!');
+      expect(
+        nameOf(tester, 0).selection,
+        const TextSelection.collapsed(offset: 3),
+      );
+    });
+
+    testWidgets('text pasted in the middle keeps what fits and nothing after '
+        'it is lost', (tester) async {
+      await showSetup(tester);
+      await focusName(tester, 0);
+      await edit(tester, 'Dime Squads', caret: 4);
+
+      // Five units of room: two basketballs fit, the third doesn't.
+      await edit(tester, 'Dime$ball$ball${ball}X', caret: 11, rest: ' Squads');
+
+      expect(nameOf(tester, 0).text, 'Dime$ball$ball Squads');
+      expect(
+        nameOf(tester, 0).selection,
+        const TextSelection.collapsed(offset: 8),
+      );
+    });
+
+    testWidgets('text being composed counts once it is committed', (
+      tester,
+    ) async {
+      await showSetup(tester);
+      await focusName(tester, 0);
+      await edit(tester, '');
+      const long = 'あいうえおかきくけこさしすせそたち';
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: long,
+          selection: TextSelection.collapsed(offset: long.length),
+          composing: TextRange(start: 0, end: long.length),
+        ),
+      );
+      await tester.pump();
+      expect(nameOf(tester, 0).text, long, reason: 'still composing');
+
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: long,
+          selection: TextSelection.collapsed(offset: long.length),
+        ),
+      );
+      await tester.pump();
+      expect(nameOf(tester, 0).text, long.substring(0, 16));
+    });
+
+    testWidgets('text composed in the middle keeps what fits once committed, '
+        'and nothing after it is lost', (tester) async {
+      await showSetup(tester);
+      await focusName(tester, 0);
+      await edit(tester, 'Dime Squads', caret: 4);
+
+      // Kana composed after "Dime": eight of them, with room for five.
+      const kana = 'あいうえおかきく';
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'Dime$kana Squads',
+          selection: TextSelection.collapsed(offset: 12),
+          composing: TextRange(start: 4, end: 12),
+        ),
+      );
+      await tester.pump();
+      expect(nameOf(tester, 0).text, 'Dime$kana Squads');
+
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'Dime$kana Squads',
+          selection: TextSelection.collapsed(offset: 12),
+        ),
+      );
+      await tester.pump();
+      expect(nameOf(tester, 0).text, 'Dimeあいうえお Squads');
+      expect(
+        nameOf(tester, 0).selection,
+        const TextSelection.collapsed(offset: 9),
+      );
+    });
+
+    testWidgets('two names alike in their first 16 units clash, as they '
+        'did on the web', (tester) async {
+      final controller = await showSetup(tester);
+
+      await tester.enterText(field(0), '${grin * 15}1');
+      await tester.enterText(field(1), '${grin * 15}2');
+      await tester.tap(tipOff);
+      await tester.pump();
+
+      expect(controller.state.phase, GamePhase.teamSetup);
+      expect(find.text(sameNameMessage), findsOneWidget);
+    });
+
+    testWidgets('a name of emoji is saved whole', (tester) async {
+      final controller = await showSetup(tester);
+
+      await tester.enterText(field(0), 'A${ball * 15}');
+      await tester.tap(tipOff);
+      await tester.pump();
+
+      expect(controller.state.phase, GamePhase.playing);
+      final name = controller.state.teams.first.name;
+      expect(name, 'A${ball * 7}');
+      expect(name.characters.last, ball);
+    });
+  });
+
+  testWidgets('VoiceOver reads the name as typed while it is drawn in '
+      'capitals', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await showSetup(tester);
+    expect(shownName(tester, 0), 'TEAM 1');
     expect(
-      tester.widget<CupertinoTextField>(field(0)).controller?.text,
-      'Twenty character',
+      tester.getSemantics(find.bySemanticsLabel('Team 1 name')).value,
+      'Team 1',
     );
+
+    // Mid-composition too, where the text is drawn in three parts.
+    await focusName(tester, 1);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'Dime Squad',
+        selection: TextSelection.collapsed(offset: 10),
+        composing: TextRange(start: 5, end: 10),
+      ),
+    );
+    await tester.pump();
+    expect(shownName(tester, 1), 'DIME SQUAD');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Team 2 name')).value,
+      'Dime Squad',
+    );
+    semantics.dispose();
   });
 
   testWidgets('Tip Off saves the teams and starts the match', (tester) async {
@@ -207,6 +385,22 @@ void main() {
       expect(controller.state.phase, GamePhase.teamSetup);
       expect(find.text(sameNameMessage), findsOneWidget);
     });
+
+    for (final (home, away) in [('Άρης', 'ΆΡΗΣ'), ('Αρης', 'ΑΡΗΣ')]) {
+      testWidgets('$home and $away clash: a final sigma is still a sigma', (
+        tester,
+      ) async {
+        final controller = await showSetup(tester);
+
+        await tester.enterText(field(0), home);
+        await tester.enterText(field(1), away);
+        await tester.tap(tipOff);
+        await tester.pump();
+
+        expect(controller.state.phase, GamePhase.teamSetup);
+        expect(find.text(sameNameMessage), findsOneWidget);
+      });
+    }
 
     testWidgets('two blank names clash as Team 1 and Team 2 do not', (
       tester,

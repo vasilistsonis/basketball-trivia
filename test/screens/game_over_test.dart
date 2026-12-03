@@ -449,6 +449,34 @@ void main() {
       expect(controller.state.phase, GamePhase.home);
       expect(find.text('phase: home'), findsOneWidget);
     });
+
+    // Legacy `.ht-text-button { min-height: 36px }`, 8 pt under Share
+    // Result: the actions sit where they did, and the gap makes up a 44 pt
+    // target.
+    testWidgets('Back to Home keeps its legacy size, and the gap above it '
+        'takes taps too', (tester) async {
+      final controller = _tie();
+      await _pumpResults(tester, controller);
+
+      final link = tester.getRect(
+        find.ancestor(
+          of: find.text('BACK TO HOME'),
+          matching: find.byType(HoopsTextButton),
+        ),
+      );
+      final share = tester.getRect(
+        find.ancestor(
+          of: find.text('SHARE RESULT'),
+          matching: find.byType(GhostButton),
+        ),
+      );
+      expect(link.height, 36);
+      expect(link.top - share.bottom, 8);
+
+      await tester.tapAt(Offset(link.center.dx, link.top - 7));
+      await tester.pump();
+      expect(controller.state.phase, GamePhase.home);
+    });
   });
 
   testWidgets('fits an iPhone without scrolling, win or tie', (tester) async {

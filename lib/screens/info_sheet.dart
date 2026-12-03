@@ -194,6 +194,10 @@ class _Privacy extends StatelessWidget {
         metrics: metrics,
         title: 'Your game stays on your device',
         paragraphs: const [
+          // The one deliberate change to the legacy copy, which said "this
+          // app’s local storage": that was the web view's localStorage. The
+          // app now saves files in its own container on the device, as its
+          // App Store privacy answers say (appstore/listing.md).
           TextSpan(
             text:
                 'Team names, scores, and game progress are saved in this '

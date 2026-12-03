@@ -82,7 +82,7 @@ class _TeamSetupScreenState extends State<TeamSetupScreen> {
           final trimmed => trimmed,
         },
     ];
-    if (names[0].toLowerCase() == names[1].toLowerCase()) {
+    if (_fold(names[0]) == _fold(names[1])) {
       setState(() => _error = sameNameMessage);
       return;
     }
@@ -97,6 +97,13 @@ class _TeamSetupScreenState extends State<TeamSetupScreen> {
       ..dispatch(const StartGame());
   }
 
+  /// A name as the same-name check compares it: lower case, with every
+  /// sigma the same letter. Dart lower-cases a word-final capital sigma to
+  /// σ, not ς as JavaScript's `toLocaleLowerCase()` does, so without this
+  /// ΆΡΗΣ and Άρης, which both read ΆΡΗΣ on the scoreboard, would pass as
+  /// different names.
+  static String _fold(String name) => name.toLowerCase().replaceAll('ς', 'σ');
+
   @override
   Widget build(BuildContext context) {
     final controller = GameScope.of(context);
@@ -105,7 +112,7 @@ class _TeamSetupScreenState extends State<TeamSetupScreen> {
       (total, category) => total + category.slots.length,
     );
     final error = _error;
-    final cardGap = HoopsLayout.dvh(context, 1.6);
+    final cardGap = _spacing(context, HoopsLayout.dvh(context, 1.6));
     // Taps that land outside the fields put the keyboard away.
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -163,7 +170,7 @@ class _TeamSetupScreenState extends State<TeamSetupScreen> {
           Padding(
             padding: EdgeInsets.fromLTRB(
               HoopsLayout.gutter,
-              HoopsLayout.dvh(context, 1),
+              _spacing(context, HoopsLayout.dvh(context, 1)),
               HoopsLayout.gutter,
               0,
             ),
@@ -190,6 +197,12 @@ class _TeamSetupScreenState extends State<TeamSetupScreen> {
   }
 }
 
+/// [space], one of the roster's screen-relative gaps, given back to the text
+/// as Dynamic Type makes it larger, so Tip Off stays on screen
+/// ([HoopsLayout.gap]).
+double _spacing(BuildContext context, double space) =>
+    HoopsLayout.gap(context, space);
+
 /// "Step 01 / 02 — Roster" over "Pick your sides."
 class _Heading extends StatelessWidget {
   const _Heading();
@@ -198,9 +211,9 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
       HoopsLayout.gutter,
-      HoopsLayout.dvh(context, 1.2),
+      _spacing(context, HoopsLayout.dvh(context, 1.2)),
       HoopsLayout.gutter,
-      HoopsLayout.dvh(context, 2),
+      _spacing(context, HoopsLayout.dvh(context, 2)),
     ),
     child: Entrance(
       duration: const Duration(milliseconds: 350),
@@ -264,7 +277,7 @@ class _TeamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = HoopsLayout.clampDvh(context, 12, 2, 18);
+    final padding = _spacing(context, HoopsLayout.clampDvh(context, 12, 2, 18));
     return Container(
       decoration: BoxDecoration(
         color: HoopsColors.white,
@@ -283,7 +296,7 @@ class _TeamCard extends StatelessWidget {
                   _inset,
                   padding,
                   _inset,
-                  HoopsLayout.dvh(context, 0.6),
+                  _spacing(context, HoopsLayout.dvh(context, 0.6)),
                 ),
                 child: _CardHead(number: team + 1, color: color),
               ),
@@ -301,7 +314,7 @@ class _TeamCard extends StatelessWidget {
                 selected: color,
                 onSelect: onColor,
                 inset: _inset,
-                top: HoopsLayout.dvh(context, 1.6),
+                top: _spacing(context, HoopsLayout.dvh(context, 1.6)),
                 bottom: padding,
               ),
             ],
@@ -431,12 +444,95 @@ class _NameField extends StatelessWidget {
             smartDashesType: SmartDashesType.disabled,
             smartQuotesType: SmartQuotesType.disabled,
             textInputAction: TextInputAction.done,
-            inputFormatters: [LengthLimitingTextInputFormatter(16)],
+            inputFormatters: const [_NameLengthLimit(16)],
             onChanged: onChanged,
           ),
         ),
       ),
     );
+  }
+}
+
+/// The legacy `<input maxLength={16}>`, counted as WebKit counts it: in
+/// UTF-16 code units. WebKit only keeps surrogate pairs whole; this never
+/// splits any character, so a flag or a family emoji that doesn't fit is
+/// left out rather than broken. ([LengthLimitingTextInputFormatter] counts
+/// whole characters, so a field would hold 16 emoji, 32 units and more, and
+/// the match's 30-unit cap on names would then cut one in half.)
+///
+/// Text typed or pasted into a field that can't hold all of it keeps as many
+/// of its first characters as fit, as WebKit does, and nothing already in
+/// the field is lost. Text being composed (a Japanese or Chinese keyboard)
+/// is let through until it's committed, as on iOS generally, and is then
+/// cut the same way.
+class _NameLengthLimit extends TextInputFormatter {
+  const _NameLengthLimit(this.maxLength);
+
+  /// The most UTF-16 code units a name can hold.
+  final int maxLength;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.length <= maxLength || newValue.composing.isValid) {
+      return newValue;
+    }
+    if (_keepWhatFits(oldValue, newValue) case final kept?) return kept;
+    final text = _prefix(newValue.text, maxLength);
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: math.min(newValue.selection.extentOffset, text.length),
+      ),
+    );
+  }
+
+  /// [newValue] as [oldValue] with the part the edit replaced (the text
+  /// being composed, which the edit commits, or else the selection) replaced
+  /// by as much of the new text as fits, or null when [newValue] isn't that
+  /// kind of edit. As in WebKit, only the new text is cut: what was already
+  /// in the field stays, even past the limit.
+  TextEditingValue? _keepWhatFits(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final old = oldValue.text;
+    final TextRange replaced = oldValue.composing.isValid
+        ? oldValue.composing
+        : oldValue.selection;
+    final text = newValue.text;
+    if (!replaced.isValid || replaced.end > old.length) return null;
+    final before = old.substring(0, replaced.start);
+    final after = old.substring(replaced.end);
+    final insertedEnd = text.length - after.length;
+    if (insertedEnd < before.length ||
+        !text.startsWith(before) ||
+        !text.endsWith(after)) {
+      return null;
+    }
+    final inserted = _prefix(
+      text.substring(before.length, insertedEnd),
+      maxLength - before.length - after.length,
+    );
+    return TextEditingValue(
+      text: '$before$inserted$after',
+      selection: TextSelection.collapsed(
+        offset: before.length + inserted.length,
+      ),
+    );
+  }
+
+  /// The longest run of whole characters from the start of [text] that is at
+  /// most [units] UTF-16 code units long.
+  static String _prefix(String text, int units) {
+    final kept = StringBuffer();
+    for (final character in text.characters) {
+      if (kept.length + character.length > units) break;
+      kept.write(character);
+    }
+    return kept.toString();
   }
 }
 
@@ -626,20 +722,31 @@ class _CapsController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
+    // VoiceOver reads, and moves through, the name as typed, as it did
+    // under the legacy `text-transform`: each span labels its capitals with
+    // the typed text they show. They are the same length, so the caret and
+    // the selection still line up.
     final shown = _capitals(text);
     final composing = value.composing;
     if (!withComposing || !value.isComposingRangeValid) {
-      return TextSpan(style: style, text: shown);
+      return TextSpan(style: style, text: shown, semanticsLabel: text);
     }
     return TextSpan(
       style: style,
       children: [
-        TextSpan(text: composing.textBefore(shown)),
+        TextSpan(
+          text: composing.textBefore(shown),
+          semanticsLabel: composing.textBefore(text),
+        ),
         TextSpan(
           style: const TextStyle(decoration: TextDecoration.underline),
           text: composing.textInside(shown),
+          semanticsLabel: composing.textInside(text),
         ),
-        TextSpan(text: composing.textAfter(shown)),
+        TextSpan(
+          text: composing.textAfter(shown),
+          semanticsLabel: composing.textAfter(text),
+        ),
       ],
     );
   }
