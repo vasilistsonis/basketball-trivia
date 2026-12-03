@@ -1,5 +1,6 @@
 // A whole match on a simulator or device, through the real app: main()'s
-// bootstrap, the Swift plugin, and file storage in Application Support.
+// bootstrap, the Swift plugin, and file storage in Application Support and
+// Caches.
 //
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/app_flow_test.dart -d <device>

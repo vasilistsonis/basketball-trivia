@@ -8,9 +8,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoops_trivia/game/game_controller.dart';
 import 'package:hoops_trivia/game/game_scope.dart';
+import 'package:hoops_trivia/game/game_storage.dart';
 import 'package:hoops_trivia/game/models.dart';
+import 'package:hoops_trivia/game/question_bank.dart';
 import 'package:hoops_trivia/main.dart' as app;
 import 'package:hoops_trivia/screens/home_screen.dart';
+import 'package:hoops_trivia/screens/question_sheet.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Labels, buttons and headings are drawn in capitals, like the legacy
@@ -163,7 +166,14 @@ final class AppDriver {
                 index,
           ].first;
 
-    await tap(find.text(question.options[answer]));
+    // Look only inside the sheet: an option such as "3" also matches a
+    // points tile on the board behind it.
+    await tap(
+      find.descendant(
+        of: find.byType(QuestionSheet),
+        matching: find.text(question.options[answer]),
+      ),
+    );
     final letter = String.fromCharCode(0x41 + answer);
     await waitFor(caps('Lock In $letter'));
     await idle(const Duration(milliseconds: 400));
@@ -195,11 +205,16 @@ final class AppDriver {
 }
 
 /// Deletes everything the app stores, so every run starts from a fresh
-/// install: the saved match, the question cache and the mute setting.
+/// install: the saved match and the mute setting in Application Support,
+/// and the question cache in Caches (lib/main.dart).
 Future<void> resetStorage() async {
   final directory = await getApplicationSupportDirectory();
-  if (!directory.existsSync()) return;
-  for (final entry in directory.listSync()) {
-    if (entry is File && entry.path.contains('.json')) entry.deleteSync();
+  if (directory.existsSync()) {
+    for (final entry in directory.listSync()) {
+      if (entry is File && entry.path.contains('.json')) entry.deleteSync();
+    }
   }
+  // Caches is shared with the system and the engine: only the bank's file.
+  FileGameStorage(await getApplicationCacheDirectory())
+      .removeItem(questionCacheKey);
 }

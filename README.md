@@ -23,8 +23,11 @@ The question bank works offline first. 56 questions ship inside the app, so a
 first launch with no signal can still play a full game. When the app is built
 with a Supabase URL and anon key, it also downloads the online bank in the
 background and caches it on the device. A slot the online bank lacks keeps its
-bundled questions. Saved matches are files in the app's Application Support
-folder, so a match resumes after the app is closed.
+bundled questions. Saved matches and the sound setting are files in the app's
+Application Support folder, so a match resumes after the app is closed, and
+iOS backs them up. The downloaded bank is a cache in the app's Caches folder,
+which iOS leaves out of backups and may clear when storage runs low; the app
+then plays from its bundled questions until it downloads the bank again.
 
 ## Requirements
 

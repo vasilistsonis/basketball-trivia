@@ -1,8 +1,8 @@
 import 'dart:io';
 
 /// A small synchronous key-value store, the native counterpart of the web
-/// build's `localStorage`. Saved matches, the question cache and the mute
-/// preference all go through it.
+/// build's `localStorage`. The app opens two ([openAppStorage]): one for
+/// saved matches and the mute preference, one for the question cache.
 ///
 /// Reads return `null` when a value is missing or unreadable. Writes and
 /// removals throw on failure, so callers can surface a storage warning
@@ -13,8 +13,8 @@ abstract class GameStorage {
   void removeItem(String key);
 }
 
-/// In-memory storage, for tests and as a last resort when the app's
-/// support directory is unavailable.
+/// In-memory storage, for tests and as a last resort when one of the app's
+/// directories is unavailable.
 class MemoryGameStorage implements GameStorage {
   MemoryGameStorage([Map<String, String>? initial]) : _values = {...?initial};
 
@@ -32,10 +32,10 @@ class MemoryGameStorage implements GameStorage {
   void removeItem(String key) => _values.remove(key);
 }
 
-/// One file per key inside the app's Application Support directory
-/// (backed up by iCloud, never shown in Files). Writes go to a temporary
-/// file first and are renamed into place, so a crash or a full disk never
-/// leaves a half-written match behind.
+/// One file per key inside [directory]: Application Support or Caches
+/// ([openAppStorage]). Writes go to a temporary file first and are renamed
+/// into place, so a crash or a full disk never leaves a half-written match
+/// behind.
 class FileGameStorage implements GameStorage {
   FileGameStorage(this.directory);
 
@@ -74,5 +74,44 @@ class FileGameStorage implements GameStorage {
   void removeItem(String key) {
     final file = _file(key);
     if (file.existsSync()) file.deleteSync();
+  }
+}
+
+/// Where the app keeps what it stores ([openAppStorage]).
+typedef AppStorage = ({GameStorage game, GameStorage questionCache});
+
+/// Opens the app's two stores.
+///
+/// - [AppStorage.game], in [supportDirectory] (the app's Application
+///   Support directory): the saved match and the sound setting, which only
+///   this device has. iOS includes them in iCloud and computer backups;
+///   the Files app never shows them.
+/// - [AppStorage.questionCache], in [cacheDirectory] (the app's
+///   Library/Caches directory): the downloaded copy of the online question
+///   bank. iOS leaves it out of backups, as it asks of anything an app can
+///   download again, and may delete it when the device runs low on space.
+///   The bank then plays from its built-in questions until it has
+///   downloaded the online bank again.
+///
+/// A directory the platform cannot provide falls back to memory: the game
+/// still plays and only forgets between launches. So without a cache
+/// directory the question cache stays in memory, and the bank downloads
+/// again on each launch, rather than move into Application Support, which
+/// would put a copy of the online bank into the player's backups.
+Future<AppStorage> openAppStorage({
+  required Future<Directory> Function() supportDirectory,
+  required Future<Directory> Function() cacheDirectory,
+}) async => (
+  game: await _openDirectory(supportDirectory),
+  questionCache: await _openDirectory(cacheDirectory),
+);
+
+Future<GameStorage> _openDirectory(
+  Future<Directory> Function() directory,
+) async {
+  try {
+    return FileGameStorage(await directory());
+  } on Exception {
+    return MemoryGameStorage();
   }
 }

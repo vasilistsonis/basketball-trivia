@@ -284,6 +284,11 @@ _Cache? _readCache(GameStorage? storage) {
 /// Serves questions from the cached remote bank or the bundled bank, and
 /// refreshes the remote bank in the background.
 ///
+/// [storage] holds only that cache; the app gives the client a store of its
+/// own, in Library/Caches, which iOS may clear at any time
+/// ([openAppStorage]). A missing or unreadable cache is a cold start: the
+/// bundled bank until the next refresh.
+///
 /// [clock], [random], [httpClient], [isOnline] and [requestTimeout] are
 /// injectable for tests.
 class QuestionBankClient {

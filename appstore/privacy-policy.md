@@ -26,8 +26,11 @@ The app keeps the following in its own storage on your device:
 - your sound on/off setting
 - a copy of the downloaded questions, so the game works without a connection
 
-The app never uploads any of this, and we cannot see it. iOS may include it in
-your iCloud or computer backups, depending on your backup settings.
+The app never uploads any of this, and we cannot see it. iOS may include your
+saved game and your sound setting in your iCloud or computer backups,
+depending on your backup settings. The copy of the questions is a cache: iOS
+does not back it up and may clear it to free up space. The app then downloads
+the questions again, or plays from its built-in questions until it can.
 
 ## Questions downloaded from the internet
 
