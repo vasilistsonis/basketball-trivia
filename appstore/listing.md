@@ -130,14 +130,35 @@ flutter drive --driver=test_driver/store_screenshots.dart \
 
 Run it online with `config/public.json`, so Home counts the full online bank and agrees with "350+ questions" above. Without them, Home counts only the 56 built-in questions.
 
-**Before upload: retake the iPad set online.** The iPad set in the repo was taken without a connection, so its `01-home.jpg` shows 56 questions. The other five iPad screens don't depend on the bank's size. The iPhone set shows 362, the online bank's size when it was taken.
+Both sets in the repo were taken online from the native app in December 2026, so Home shows 845 questions, the online bank's size then. The question screens show whichever questions the bank drew.
 
-The iPad shots also show iPadOS's own window chrome: the app's name beside the date, and a resize handle in the bottom-right corner. The simulator was in Windowed Apps mode, and real iPads in that mode show the same chrome. To leave it out when you retake the set, choose Full Screen Apps in the simulator's Settings → Multitasking & Gestures first, and check the first picture before you upload.
+The iPad shots show iPadOS's own window chrome: the app's name beside the date, and a resize handle in the bottom-right corner. The simulator was in Windowed Apps mode, and real iPads in that mode show the same chrome, so the set can be uploaded as it is. To leave the chrome out, choose Full Screen Apps in the simulator's Settings → Multitasking & Gestures, retake the set, and check the first picture before you upload.
 
 `test/tool/appstore_screenshots_test.dart` checks both sets: the six files, their sizes, no alpha channel, an sRGB (or no) colour profile, and a caption row for each.
 
-## Review notes (for the "Notes" field, optional)  (348/4000)
+## Review notes (for the "Notes" field, optional)  (1146/4000)
 
 ```
-Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. A built-in question pack works offline; the full bank loads when online. The app is built natively for iOS with Flutter and Swift and contains no web views.
+Hoops Trivia is a pass-and-play basketball trivia game for two teams sharing one device.
+
+HOW TO TEST (no login)
+1. On Home, tap Start Game.
+2. Enter two team names, then tap Tip Off · 14 Questions.
+3. Pick any tile on the board, choose an answer, then tap Lock In A/B/C/D.
+4. Before locking in, try a power-up (each team has one of each, one per question): Double Up doubles the points; Fifty Fifty removes two wrong answers for half the points.
+5. Tap Next Up · [team] to pass the turn. To test saving, tap Pause, then Save & Exit; back on Home, tap Resume.
+6. Play all 14 tiles, tap See the Final Score, then tap Share Result on the results screen to open the iOS share sheet.
+
+CREDENTIALS
+None needed. The app has no accounts or sign-in.
+
+EXTERNAL SERVICES
+Questions download read-only from the app's question server (Supabase). No user data is sent. The app also plays fully offline from its built-in questions.
+
+CONTENT
+English only. No purchases, ads or tracking.
+
+LINKS
+Privacy policy: https://hoopstrivia.com/privacy.html (also in the app: Privacy on Home, then Read the full privacy policy)
+Support: https://hoopstrivia.com/contact.html
 ```
