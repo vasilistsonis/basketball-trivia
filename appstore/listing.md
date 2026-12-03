@@ -80,16 +80,31 @@ Expect 4+. Answer "None" / "No" to every item in the questionnaire: no violence,
 
 ## App Privacy
 
-Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Saved matches stay in the app's local storage on the device and are never uploaded. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
+Select **Data Not Collected**. The app has no accounts, analytics, ads or third-party SDKs that collect data. Saved matches are stored as files in the app's own container on the device and are never uploaded. Questions are fetched over the network, so confirm that the question host does not log or use request data for tracking; standard transient server logs that are not linked to the user and not used for tracking do not change this answer.
 
 ## URLs
 
-- Support URL: https://hoopstrivia.com
+- Support URL: https://hoopstrivia.com/contact.html
 - Privacy Policy URL: https://hoopstrivia.com/privacy.html
 
-## Screenshot captions
+**Blocker: publish the app's privacy policy before you submit.** Today `/privacy.html` covers only the waitlist website (sign-up emails, TestFlight invites, cookies) and never mentions the app. Apple requires the linked policy to say what the app itself does with data, who receives it, and how long it is kept (Guideline 5.1.1(i)). A policy that only describes a waitlist is a likely rejection.
 
-One caption per screenshot in `appstore/screenshots/` (1320×2868, the required 6.9" size), in upload order. All six words or fewer.
+- The text to publish is `appstore/privacy-policy.md`. It matches the in-app "Your privacy" sheet and the "Data Not Collected" answer above.
+- Put it at `/privacy.html`, as its own section if the waitlist policy stays on that page. Or host it at a new URL, then change the line above and the Privacy section of `README.md`.
+- Its line on children ("collects no personal information from anyone, including children") is compatible with a 4+ rating, as is the waitlist page's "not directed at children under 13". A 4+ rating describes content, not audience.
+
+The Support URL points at the contact page, which lists hello@ and privacy@ addresses. Don't use the home page: it is still a "Coming soon · join the waitlist" page that describes things this app does not have (15 slots, four players a side, a numbered jersey, 156 questions, an ad-free unlock). Update it before launch so it matches this listing.
+
+## Screenshots
+
+App Store Connect requires a screenshot set for each kind of device the app runs on. Hoops Trivia runs on iPhone and iPad, so upload both sets. App Store Connect scales each set down for smaller screens of the same kind.
+
+| Set | Folder | Size | Required because |
+|---|---|---|---|
+| iPhone 6.9" | `appstore/screenshots/` | 1320×2868 | the app runs on iPhone |
+| iPad 13" | `appstore/screenshots/ipad/` | 2064×2752 | the app runs on iPad |
+
+Both sets show the same six screens in the same order, so they share captions. Upload them in this order. Every caption is six words or fewer.
 
 | File | Caption |
 |---|---|
@@ -102,8 +117,48 @@ One caption per screenshot in `appstore/screenshots/` (1320×2868, the required 
 
 No screenshot shows a Logo question open. Logo questions are text only (they describe a crest; no team artwork is shown anywhere in the app).
 
-## Review notes (for the "Notes" field, optional)
+### Retaking the screenshots
+
+`integration_test/store_screenshots_test.dart` plays the match shown in the iPhone set (Dime Squad 13, Bucket Getters 6) through the real app. `test_driver/store_screenshots.dart` photographs each screen with a 9:41 status bar and saves sRGB JPEGs with no alpha channel, at the simulator's full resolution. Boot a simulator of the right size in portrait: an iPad Pro 13-inch for the iPad set, or a 6.9" iPhone such as iPhone 18 Pro Max for the iPhone set (with `SCREENSHOT_DIR=appstore/screenshots`). Then run:
+
+```bash
+SIMULATOR_UDID=<id> SCREENSHOT_DIR=appstore/screenshots/ipad \
+flutter drive --driver=test_driver/store_screenshots.dart \
+  --target=integration_test/store_screenshots_test.dart -d <id> \
+  --dart-define-from-file=config/public.json
+```
+
+Run it online with `config/public.json`, so Home counts the full online bank and agrees with "350+ questions" above. Without them, Home counts only the 56 built-in questions.
+
+Both sets in the repo were taken online from the native app in December 2026, so Home shows 845 questions, the online bank's size then. The question screens show whichever questions the bank drew.
+
+The iPad shots show iPadOS's own window chrome: the app's name beside the date, and a resize handle in the bottom-right corner. The simulator was in Windowed Apps mode, and real iPads in that mode show the same chrome, so the set can be uploaded as it is. To leave the chrome out, choose Full Screen Apps in the simulator's Settings → Multitasking & Gestures, retake the set, and check the first picture before you upload.
+
+`test/tool/appstore_screenshots_test.dart` checks both sets: the six files, their sizes, no alpha channel, an sRGB (or no) colour profile, and a caption row for each.
+
+## Review notes (for the "Notes" field, optional)  (1146/4000)
 
 ```
-Hoops Trivia is a two-team pass-and-play trivia game played on a single device. No account or login is required. Start Game → set team names → Tip Off reaches the question board immediately. A built-in question pack works offline; the full bank loads when online.
+Hoops Trivia is a pass-and-play basketball trivia game for two teams sharing one device.
+
+HOW TO TEST (no login)
+1. On Home, tap Start Game.
+2. Enter two team names, then tap Tip Off · 14 Questions.
+3. Pick any tile on the board, choose an answer, then tap Lock In A/B/C/D.
+4. Before locking in, try a power-up (each team has one of each, one per question): Double Up doubles the points; Fifty Fifty removes two wrong answers for half the points.
+5. Tap Next Up · [team] to pass the turn. To test saving, tap Pause, then Save & Exit; back on Home, tap Resume.
+6. Play all 14 tiles, tap See the Final Score, then tap Share Result on the results screen to open the iOS share sheet.
+
+CREDENTIALS
+None needed. The app has no accounts or sign-in.
+
+EXTERNAL SERVICES
+Questions download read-only from the app's question server (Supabase). No user data is sent. The app also plays fully offline from its built-in questions.
+
+CONTENT
+English only. No purchases, ads or tracking.
+
+LINKS
+Privacy policy: https://hoopstrivia.com/privacy.html (also in the app: Privacy on Home, then Read the full privacy policy)
+Support: https://hoopstrivia.com/contact.html
 ```

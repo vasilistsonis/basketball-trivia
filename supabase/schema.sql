@@ -10,14 +10,26 @@ create table if not exists public.questions (
   option_d text not null,
   correct_index integer not null check (correct_index between 0 and 3),
   image_url text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- The question's original topic (players, records, rules, draft, ...),
+  -- kept when it is filed under one of the board's categories.
+  topic text,
+  -- Domestic-league questions only: GR, ES, IT, FR, TR or DE.
+  region text
 );
+
+-- Columns added after the table was first created.
+alter table public.questions add column if not exists topic text;
+alter table public.questions add column if not exists region text;
 
 create index if not exists idx_questions_slot_key on public.questions(slot_key);
 create index if not exists idx_questions_category on public.questions(category);
 create index if not exists idx_questions_points on public.questions(points);
 
 grant usage on schema public to anon, authenticated, service_role;
+-- Supabase's default privileges also hand these roles TRUNCATE, REFERENCES
+-- and TRIGGER on new tables; the app only ever reads.
+revoke all on public.questions from anon, authenticated;
 grant select on public.questions to anon, authenticated;
 grant select, insert, update, delete on public.questions to service_role;
 grant usage, select on sequence public.questions_id_seq to service_role;
