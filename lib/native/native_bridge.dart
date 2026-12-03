@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 
 /// The channels to the app's Swift layer (ios/Runner/Native).
 ///
-/// Haptics, the share sheet, sound effects and connectivity all go through
-/// here. Outside the iOS app (widget tests, `flutter test` on a desktop
-/// host) nothing answers on these channels, and an unanswered platform call
-/// inside a widget test never completes, so callers check [isAvailable] and
-/// fall back without sending anything.
+/// Haptics, the share sheet, sound effects, connectivity and web links all
+/// go through here. Outside the iOS app (widget tests, `flutter test` on a
+/// desktop host) nothing answers on these channels, and an unanswered
+/// platform call inside a widget test never completes, so callers check
+/// [isAvailable] and fall back without sending anything.
 abstract final class NativeBridge {
   static const MethodChannel methods = MethodChannel('hoops_trivia/native');
   static const EventChannel connectivity = EventChannel(

@@ -1,9 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
 import '../game/models.dart';
+import '../native/native.dart';
 import '../ui/ui.dart';
+
+/// The full privacy policy on the web, linked from the end of the privacy
+/// sheet. It is also the Privacy Policy URL of the App Store listing
+/// (appstore/listing.md), whose text is appstore/privacy-policy.md.
+const String privacyPolicyUrl = 'https://hoopstrivia.com/privacy.html';
 
 /// What an info sheet explains.
 enum InfoView { rules, privacy, category }
@@ -266,6 +273,15 @@ class _Privacy extends StatelessWidget {
           'These details describe the behavior of this version of Hoops '
           'Trivia. This information is included in the app and is available '
           'offline.',
+        ),
+        // The policy in full, in the player's browser (Safari unless they
+        // chose another). Its 44 pt tap area spaces it from the note.
+        Center(
+          child: HoopsLinkButton(
+            label: 'Read the full privacy policy',
+            link: true,
+            onPressed: () => unawaited(openUrl(privacyPolicyUrl)),
+          ),
         ),
       ],
     );

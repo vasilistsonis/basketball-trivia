@@ -11,8 +11,8 @@ typedef PressedWidgetBuilder = Widget Function(
 );
 
 /// The tap primitive under every Hoops control: press tracking for the
-/// visual feedback, button semantics, and activation from a hardware
-/// keyboard (Enter/Space) like the legacy `<button>`s.
+/// visual feedback, button (or [link]) semantics, and activation from a
+/// hardware keyboard (Enter/Space) like the legacy `<button>`s.
 ///
 /// Press feedback starts on touch-down, not on release, so a control
 /// responds the instant a finger lands. Inside a scroll view Flutter holds
@@ -31,6 +31,7 @@ class Pressable extends StatefulWidget {
     required this.builder,
     this.semanticLabel,
     this.selected,
+    this.link = false,
   });
 
   final VoidCallback? onPressed;
@@ -42,6 +43,10 @@ class Pressable extends StatefulWidget {
 
   /// Reported to VoiceOver as the selected trait (the legacy `aria-pressed`).
   final bool? selected;
+
+  /// Whether VoiceOver announces the control as a link rather than a
+  /// button: for one that opens a web page outside the app.
+  final bool link;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -73,7 +78,8 @@ class _PressableState extends State<Pressable> {
     final label = widget.semanticLabel;
     final control = Semantics(
       container: true,
-      button: true,
+      button: widget.link ? null : true,
+      link: widget.link ? true : null,
       enabled: enabled,
       selected: widget.selected,
       label: label,

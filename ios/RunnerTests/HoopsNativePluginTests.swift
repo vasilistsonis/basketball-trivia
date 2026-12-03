@@ -111,6 +111,81 @@ final class HoopsNativePluginTests: XCTestCase {
     }
   }
 
+  // MARK: openUrl
+
+  func testOpenUrlOpensAnHttpsLinkAndRepliesTrue() {
+    let opener = URLOpenerSpy(opens: true)
+    let plugin = Self.plugin(openURL: opener.open)
+
+    let replies = Self.call(plugin, "openUrl", "https://hoopstrivia.com/privacy.html")
+
+    XCTAssertEqual(opener.opened, [URL(string: "https://hoopstrivia.com/privacy.html")!])
+    XCTAssertEqual(replies.count, 1)
+    XCTAssertEqual(replies.first as? Bool, true)
+  }
+
+  func testOpenUrlRepliesFalseWhenTheLinkDoesNotOpen() {
+    let opener = URLOpenerSpy(opens: false)
+    let plugin = Self.plugin(openURL: opener.open)
+
+    let replies = Self.call(plugin, "openUrl", "https://hoopstrivia.com/privacy.html")
+
+    XCTAssertEqual(opener.opened.count, 1)
+    XCTAssertEqual(replies.count, 1)
+    XCTAssertEqual(replies.first as? Bool, false)
+  }
+
+  func testOpenUrlWaitsForTheOpenerBeforeReplying() {
+    var finish: (@MainActor @Sendable (Bool) -> Void)?
+    let plugin = Self.plugin(openURL: { _, completion in finish = completion })
+    var replies: [Any?] = []
+
+    plugin.handle(
+      FlutterMethodCall(methodName: "openUrl", arguments: "https://hoopstrivia.com/privacy.html")
+    ) { replies.append($0) }
+    XCTAssertTrue(replies.isEmpty, "The reply waits for iOS to open the link.")
+    finish?(true)
+
+    XCTAssertEqual(replies.count, 1)
+    XCTAssertEqual(replies.first as? Bool, true)
+  }
+
+  func testOpenUrlRejectsAnythingButAnAbsoluteHttpsLink() {
+    let opener = URLOpenerSpy(opens: true)
+    let plugin = Self.plugin(openURL: opener.open)
+    let invalid: [Any?] = [
+      "http://hoopstrivia.com/privacy.html",
+      "javascript:alert(1)",
+      "privacy.html",
+      "/privacy.html",
+      "//hoopstrivia.com/privacy.html",
+      "https:///privacy.html",
+      "https://",
+      "mailto:privacy@hoopstrivia.com",
+      "",
+      NSNumber(value: 1),
+      ["url": "https://hoopstrivia.com/privacy.html"],
+      nil,
+    ]
+    for arguments in invalid {
+      Self.assertInvalidArguments(Self.call(plugin, "openUrl", arguments), "openUrl")
+    }
+    XCTAssertEqual(opener.opened, [], "Nothing opens.")
+  }
+
+  func testAWebLinkIsAnAbsoluteHttpsUrlWithAHost() {
+    XCTAssertEqual(
+      HoopsNativePlugin.webURL(from: "https://hoopstrivia.com/privacy.html"),
+      URL(string: "https://hoopstrivia.com/privacy.html"))
+    // Schemes are case-insensitive.
+    XCTAssertEqual(
+      HoopsNativePlugin.webURL(from: "HTTPS://hoopstrivia.com/"),
+      URL(string: "HTTPS://hoopstrivia.com/"))
+    for text in ["http://hoopstrivia.com", "ftp://hoopstrivia.com", "https:privacy.html", " "] {
+      XCTAssertNil(HoopsNativePlugin.webURL(from: text), text)
+    }
+  }
+
   // MARK: Unknown methods
 
   func testAnUnknownMethodIsNotImplemented() {
@@ -161,12 +236,19 @@ final class HoopsNativePluginTests: XCTestCase {
 
   // MARK: Helpers
 
-  /// A plugin with no window to present from and no sounds to play.
-  private static func plugin(shareSheet: ShareSheet? = nil) -> HoopsNativePlugin {
+  /// A plugin with no window to present from, no sounds to play and no
+  /// browser: a link it is asked to open fails the test unless `openURL`
+  /// stands in for iOS.
+  private static func plugin(
+    shareSheet: ShareSheet? = nil,
+    openURL: @escaping HoopsNativePlugin.URLOpener = { url, _ in
+      XCTFail("Opened \(url)")
+    }
+  ) -> HoopsNativePlugin {
     HoopsNativePlugin(
       haptics: HapticFeedback(),
       shareSheet: shareSheet ?? ShareSheet(flutterViewController: { nil }, keyWindow: { nil }),
-      sound: SoundEngine { _ in nil }, network: NetworkMonitor())
+      sound: SoundEngine { _ in nil }, network: NetworkMonitor(), openURL: openURL)
   }
 
   /// Sends a call the way the method channel does and returns every reply
@@ -205,5 +287,22 @@ final class HoopsNativePluginTests: XCTestCase {
     let error = replies.first.flatMap { $0 as? FlutterError }
     XCTAssertEqual(error?.code, "invalid-arguments", file: file, line: line)
     XCTAssertEqual(error?.message, "Invalid arguments for \(method)", file: file, line: line)
+  }
+}
+
+/// Stands in for `UIApplication.shared.open`: records every URL it is asked
+/// to open and reports `opens` straight away.
+@MainActor
+private final class URLOpenerSpy {
+  private let opens: Bool
+  private(set) var opened: [URL] = []
+
+  init(opens: Bool) {
+    self.opens = opens
+  }
+
+  func open(_ url: URL, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+    opened.append(url)
+    completion(opens)
   }
 }

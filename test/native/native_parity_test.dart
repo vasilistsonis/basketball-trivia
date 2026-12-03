@@ -12,9 +12,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hoops_trivia/game/game_storage.dart';
 import 'package:hoops_trivia/native/haptics.dart';
+import 'package:hoops_trivia/native/links.dart';
 import 'package:hoops_trivia/native/native_bridge.dart';
 import 'package:hoops_trivia/native/sfx.dart';
 import 'package:hoops_trivia/native/share.dart';
+import 'package:hoops_trivia/screens/info_sheet.dart';
 
 import 'native_test_utils.dart';
 
@@ -71,7 +73,11 @@ void main() {
   Future<List<MethodCall>> everyCall() async {
     simulateNativeLayer();
     final calls = mockNativeMethods(
-      (call) async => call.method == 'share' ? 'shared' : null,
+      (call) async => switch (call.method) {
+        'share' => 'shared',
+        'openUrl' => true,
+        _ => null,
+      },
     );
     Haptics.select();
     Haptics.correct();
@@ -91,6 +97,7 @@ void main() {
       'Splash 12 — 9 Brick',
       origin: const Rect.fromLTWH(86, 1246, 860, 52),
     );
+    await openUrl(privacyPolicyUrl);
     await pumpEventQueue();
     return calls;
   }
@@ -140,6 +147,19 @@ void main() {
 
     for (final key in [...arguments.keys, ...origin.keys]) {
       expect(plugin, contains('["$key"]'), reason: '$key is never read');
+    }
+  });
+
+  test('every link Dart opens is one Swift accepts', () async {
+    final calls = await everyCall();
+    final links = argumentsOf(calls, 'openUrl');
+
+    expect(links, isNotEmpty);
+    for (final link in links) {
+      final url = Uri.parse(link! as String);
+      // HoopsNativePlugin.webURL: an absolute https URL with a host.
+      expect(url.scheme, 'https', reason: '$link');
+      expect(url.host, isNotEmpty, reason: '$link');
     }
   });
 

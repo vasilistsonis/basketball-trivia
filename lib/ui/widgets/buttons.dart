@@ -290,17 +290,27 @@ class TopBarIconButton extends StatelessWidget {
 
 /// `.ht-privacy-link`: underlined mono caps for a quiet footer link. Use
 /// [light] on dark screens. Its tap area is at least 44 pt tall.
+///
+/// The label stays on one line: one too long for the space, which only the
+/// largest text on the narrowest screens makes, shrinks to fit rather than
+/// wrapping, so the rule stays under all of it.
 class HoopsLinkButton extends StatelessWidget {
   const HoopsLinkButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.light = false,
+    this.link = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool light;
+
+  /// Whether VoiceOver announces it as a link, for one that opens a web
+  /// page outside the app. Otherwise it is a button, like Home's Privacy,
+  /// which opens a sheet.
+  final bool link;
 
   @override
   Widget build(BuildContext context) {
@@ -309,30 +319,34 @@ class HoopsLinkButton extends StatelessWidget {
     return _DimOnPress(
       onPressed: onPressed,
       semanticLabel: label,
+      link: link,
       minHeight: HitSlop.minHeightFor(context, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: HoopsType.mono(
-              size: size,
-              tracking: 0.16,
-              height: null,
-              color: color,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: HoopsType.mono(
+                size: size,
+                tracking: 0.16,
+                height: null,
+                color: color,
+              ),
             ),
-          ),
-          // `text-underline-offset: 3px`, measured from the baseline. A
-          // text decoration can't be offset, so the rule is drawn here.
-          Positioned(
-            left: 0,
-            right: 0,
-            top: HoopsType.monoAscent * size + 3,
-            height: 1,
-            child: ColoredBox(color: color),
-          ),
-        ],
+            // `text-underline-offset: 3px`, measured from the baseline. A
+            // text decoration can't be offset, so the rule is drawn here.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: HoopsType.monoAscent * size + 3,
+              height: 1,
+              child: ColoredBox(color: color),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -346,6 +360,7 @@ class _DimOnPress extends StatelessWidget {
     required this.minHeight,
     required this.padding,
     required this.child,
+    this.link = false,
   });
 
   final VoidCallback? onPressed;
@@ -353,11 +368,13 @@ class _DimOnPress extends StatelessWidget {
   final double minHeight;
   final EdgeInsets padding;
   final Widget child;
+  final bool link;
 
   @override
   Widget build(BuildContext context) => Pressable(
     onPressed: onPressed,
     semanticLabel: semanticLabel,
+    link: link,
     builder: (context, pressed) => AnimatedOpacity(
       opacity: pressed ? 0.5 : 1,
       duration: HoopsMotion.press,

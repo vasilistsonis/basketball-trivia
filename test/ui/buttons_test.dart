@@ -473,5 +473,74 @@ void main() {
         HoopsColors.linkLight,
       );
     });
+
+    testWidgets('a button for VoiceOver, or a link when it opens a web page', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        page(
+          Column(
+            children: [
+              HoopsLinkButton(label: 'Privacy', onPressed: () {}),
+              HoopsLinkButton(label: 'Policy', link: true, onPressed: () {}),
+            ],
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Privacy')),
+        isSemantics(isButton: true, isLink: false, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Policy')),
+        isSemantics(isLink: true, isButton: false, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a label too long for its line shrinks onto one line, '
+        'underlined in full', (tester) async {
+      await tester.pumpWidget(
+        page(
+          Center(
+            child: SizedBox(
+              width: 150,
+              child: Center(
+                child: HoopsLinkButton(
+                  label: 'Read the full privacy policy',
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = find.text('READ THE FULL PRIVACY POLICY');
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(
+        paragraph
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: 0,
+                extentOffset: paragraph.text.toPlainText().length,
+              ),
+            )
+            .map((box) => box.top)
+            .toSet(),
+        hasLength(1),
+      );
+      final shown = tester.getRect(text);
+      expect(shown.width, lessThanOrEqualTo(150 - 2 * 12 + 0.01));
+      final rule = tester.getRect(
+        find.descendant(
+          of: find.byType(HoopsLinkButton),
+          matching: find.byType(ColoredBox),
+        ),
+      );
+      expect(rule.width, closeTo(shown.width, 0.01));
+      final area = tester.getRect(find.byType(HoopsLinkButton));
+      expect(area.height, HoopsLayout.minTapTarget);
+    });
   });
 }

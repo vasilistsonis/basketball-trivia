@@ -1,29 +1,42 @@
+import 'dart:io';
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoops_trivia/app.dart';
 import 'package:hoops_trivia/game/models.dart';
 import 'package:hoops_trivia/game/question_bank.dart';
 import 'package:hoops_trivia/screens/info_sheet.dart';
 import 'package:hoops_trivia/ui/ui.dart';
 
+import '../native/native_test_utils.dart';
 import '../ui/harness.dart';
 
-/// Opens the [view] sheet from a plain page and lets it settle.
+/// Opens the [view] sheet from a plain page and lets it settle, with
+/// [textScale] as the player's text size, applied the way the app applies
+/// it ([DynamicType]).
 Future<void> openSheet(
   WidgetTester tester,
   InfoView view, {
   GameCategory? category,
   Size size = iPhone,
+  double textScale = 1,
 }) async {
   useScreen(tester, size: size);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   // A fresh app each time, so no sheet is left over from a previous call.
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
-    app(
-      Builder(
-        builder: (context) => Center(
-          child: GestureDetector(
-            onTap: () => showInfoSheet(context, view, category: category),
-            child: const Text('open'),
+    // Above the app's navigator, as in the app, so the sheet's text scales.
+    DynamicType(
+      child: app(
+        Builder(
+          builder: (context) => Center(
+            child: GestureDetector(
+              onTap: () => showInfoSheet(context, view, category: category),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
@@ -34,6 +47,18 @@ Future<void> openSheet(
 }
 
 Finder richText(String text) => find.text(text, findRichText: true);
+
+/// How many lines [text] lays out on.
+int lineCount(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(text);
+  final length = paragraph.text.toPlainText().length;
+  return {
+    for (final box in paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: length),
+    ))
+      box.top,
+  }.length;
+}
 
 void main() {
   setUpAll(() async {
@@ -184,6 +209,137 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('available offline'), findsOneWidget);
+    });
+
+    final policyLink = find.text('READ THE FULL PRIVACY POLICY');
+
+    testWidgets('ends with a link to the full policy, after the note', (
+      tester,
+    ) async {
+      await openSheet(tester, InfoView.privacy);
+
+      expect(policyLink, findsOneWidget);
+      final note = tester.getRect(find.textContaining('available offline'));
+      final link = tester.getRect(policyLink);
+      final done = tester.getRect(find.text('DONE'));
+      expect(link.top, greaterThan(note.bottom));
+      expect(link.bottom, lessThan(done.top));
+    });
+
+    testWidgets('the link opens the full policy outside the app', (
+      tester,
+    ) async {
+      simulateNativeLayer();
+      final calls = mockNativeMethods(
+        (call) async => call.method == 'openUrl' ? true : null,
+      );
+      await openSheet(tester, InfoView.privacy);
+
+      await tester.ensureVisible(policyLink);
+      await tester.pumpAndSettle();
+      await tester.tap(policyLink);
+      await tester.pumpAndSettle();
+
+      expect(
+        [
+          for (final call in calls)
+            if (call.method == 'openUrl') call.arguments,
+        ],
+        ['https://hoopstrivia.com/privacy.html'],
+      );
+      // The sheet is still there on the way back from Safari.
+      expect(find.text('YOUR PRIVACY'), findsOneWidget);
+    });
+
+    testWidgets('without the native layer the link does nothing', (
+      tester,
+    ) async {
+      final calls = mockNativeMethods((_) async => true);
+      await openSheet(tester, InfoView.privacy);
+
+      await tester.ensureVisible(policyLink);
+      await tester.pumpAndSettle();
+      await tester.tap(policyLink);
+      await tester.pumpAndSettle();
+
+      expect(calls, isEmpty);
+      expect(find.text('YOUR PRIVACY'), findsOneWidget);
+    });
+
+    testWidgets('the link is a link for VoiceOver, with a 44 pt tap target', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openSheet(tester, InfoView.privacy);
+
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('Read the full privacy policy'),
+        ),
+        isSemantics(
+          label: 'Read the full privacy policy',
+          isLink: true,
+          isButton: false,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      final target = tester.getRect(
+        find.ancestor(of: policyLink, matching: find.byType(Pressable)),
+      );
+      expect(target.height, greaterThanOrEqualTo(HoopsLayout.minTapTarget));
+      expect(target.width, greaterThanOrEqualTo(HoopsLayout.minTapTarget));
+      semantics.dispose();
+    });
+
+    testWidgets('the link is the Privacy Policy URL of the App Store '
+        'listing', (tester) async {
+      expect(privacyPolicyUrl, 'https://hoopstrivia.com/privacy.html');
+      expect(
+        File('appstore/listing.md').readAsStringSync(),
+        contains('- Privacy Policy URL: $privacyPolicyUrl\n'),
+      );
+    });
+
+    testWidgets('lays out from a 320 pt phone to an iPad, up to the largest '
+        'text, the link on one line', (tester) async {
+      for (final size in [
+        const Size(320, 568),
+        iPhoneSE,
+        iPhone,
+        const Size(820, 1180),
+      ]) {
+        for (final textScale in [1.0, 19 / 17, DynamicType.maxBodyScale]) {
+          final reason = '$size at ${(textScale * 100).round()} % text';
+          await openSheet(
+            tester,
+            InfoView.privacy,
+            size: size,
+            textScale: textScale,
+          );
+          expect(tester.takeException(), isNull, reason: reason);
+
+          await tester.ensureVisible(policyLink);
+          await tester.pumpAndSettle();
+          expect(lineCount(tester, policyLink), 1, reason: reason);
+          // Inside the sheet's column: as wide as Done at most.
+          final link = tester.getRect(
+            find.ancestor(of: policyLink, matching: find.byType(Pressable)),
+          );
+          final done = tester.getRect(find.byType(PrimaryButton));
+          expect(link.left, greaterThanOrEqualTo(done.left), reason: reason);
+          expect(link.right, lessThanOrEqualTo(done.right), reason: reason);
+          expect(policyLink.hitTestable(), findsOneWidget, reason: reason);
+
+          await tester.ensureVisible(find.text('DONE'));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('DONE').hitTestable(),
+            findsOneWidget,
+            reason: reason,
+          );
+        }
+      }
     });
 
     testWidgets('Done closes it', (tester) async {

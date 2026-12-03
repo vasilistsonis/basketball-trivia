@@ -140,8 +140,9 @@ app. App Review is likely to reject a policy that does not describe the app
 section of `appstore/listing.md` too.
 
 The app also explains its data use offline, in the Your privacy sheet on the
-Home screen. The policy, that sheet and the App Privacy answer in
-`appstore/listing.md` must agree.
+Home screen, which ends with a link to the published policy
+(`privacyPolicyUrl` in `lib/screens/info_sheet.dart`). The policy, that sheet
+and the App Privacy answer in `appstore/listing.md` must agree.
 
 ## Differences from the web version
 

@@ -1,8 +1,9 @@
 import Flutter
 import UIKit
 
-/// The app's own platform layer: haptics, the share sheet, sound effects and
-/// connectivity, on the channels lib/native/native_bridge.dart talks to.
+/// The app's own platform layer: haptics, the share sheet, sound effects,
+/// connectivity and web links, on the channels lib/native/native_bridge.dart
+/// talks to.
 ///
 /// Flutter delivers method calls and stream callbacks on the main thread,
 /// which is where UIKit work has to happen.
@@ -11,10 +12,16 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
   private static let methodChannelName = "hoops_trivia/native"
   private static let connectivityChannelName = "hoops_trivia/connectivity"
 
+  /// Opens a URL outside the app and calls back, on the main thread, with
+  /// whether it opened: `UIApplication.shared.open` in the app, whose
+  /// completion handler has this type.
+  typealias URLOpener = @MainActor (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void
+
   private let haptics: HapticFeedback
   private let shareSheet: ShareSheet
   private let sound: SoundEngine
   private let network: NetworkMonitor
+  private let openURL: URLOpener
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let plugin = HoopsNativePlugin(
@@ -26,7 +33,11 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
       sound: SoundEngine { asset in
         Bundle.main.url(forResource: registrar.lookupKey(forAsset: asset), withExtension: nil)
       },
-      network: NetworkMonitor())
+      network: NetworkMonitor(),
+      // In the default browser, Safari unless the player chose another.
+      openURL: { url, completion in
+        UIApplication.shared.open(url, options: [:], completionHandler: completion)
+      })
     let methods = FlutterMethodChannel(
       name: methodChannelName, binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(plugin, channel: methods)
@@ -36,12 +47,14 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
   }
 
   init(
-    haptics: HapticFeedback, shareSheet: ShareSheet, sound: SoundEngine, network: NetworkMonitor
+    haptics: HapticFeedback, shareSheet: ShareSheet, sound: SoundEngine, network: NetworkMonitor,
+    openURL: @escaping URLOpener
   ) {
     self.haptics = haptics
     self.shareSheet = shareSheet
     self.sound = sound
     self.network = network
+    self.openURL = openURL
     super.init()
   }
 
@@ -82,6 +95,11 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
       sound.stopAll()
       result(nil)
 
+    case "openUrl":
+      guard let text = call.arguments as? String, let url = Self.webURL(from: text)
+      else { return result(Self.invalidArguments(call)) }
+      openURL(url) { opened in result(opened) }
+
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -103,5 +121,16 @@ final class HoopsNativePlugin: NSObject, @preconcurrency FlutterPlugin {
       [x, y, width, height].allSatisfy(\.isFinite), width >= 0, height >= 0
     else { return nil }
     return CGRect(x: x, y: y, width: width, height: height)
+  }
+
+  /// Reads a web page to open outside the app: an absolute `https` URL with
+  /// a host, or `nil` for anything else, such as an `http` or `javascript:`
+  /// URL, a relative path or an empty string.
+  static func webURL(from text: String) -> URL? {
+    guard let components = URLComponents(string: text),
+      components.scheme?.lowercased() == "https",
+      let host = components.host, !host.isEmpty
+    else { return nil }
+    return components.url
   }
 }
