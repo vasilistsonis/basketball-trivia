@@ -60,6 +60,20 @@ match through the real app, saves and resumes it on the way, and writes a
 screenshot of each screen to `build/screenshots`, or to `$SCREENSHOT_DIR` if
 set. The software keyboard and the status bar are not in those images.
 
+The Swift layer has its own XCTest suite in `ios/RunnerTests/`. Build the app
+for the simulator once first, so `ios/Flutter/Generated.xcconfig` exists and
+points at `lib/main.dart`:
+
+```bash
+flutter build ios --simulator --debug
+cd ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
+  -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' \
+  -only-testing:RunnerTests
+```
+
+The share-sheet popover test runs only on an iPad and is skipped on an
+iPhone.
+
 ## Release
 
 1. Bump `version:` in `pubspec.yaml` (currently `1.1.0+2`). The part before
@@ -72,7 +86,11 @@ set. The software keyboard and the status bar are not in those images.
 
 The bundle ID is `com.hoopstrivia.app`. Keep it in sync with App Store
 Connect. iPhone is portrait-only (`ios/Runner/Info.plist`). Store copy and
-screenshots live in `appstore/`.
+screenshots live in `appstore/`: `listing.md`, the iPhone 6.9" set in
+`appstore/screenshots/` and the iPad 13" set in `appstore/screenshots/ipad/`.
+The app runs on iPhone and iPad, so App Store Connect needs both sets. To
+retake them, run `integration_test/store_screenshots_test.dart` with
+`test_driver/store_screenshots.dart`, as `listing.md` describes.
 
 ## Sounds
 
@@ -114,10 +132,37 @@ questions that exist nowhere in this repository.
 
 ## Privacy
 
-The privacy policy is at https://hoopstrivia.com/privacy.html. That URL goes
-in App Store Connect. The app also explains its data use offline, in the Your
-privacy sheet on the Home screen. The App Privacy answers are in
-`appstore/listing.md`.
+The app's privacy policy is `appstore/privacy-policy.md`. Publish it at
+https://hoopstrivia.com/privacy.html before submitting, then enter that URL in
+App Store Connect. Today that page covers only the waitlist website, not the
+app. App Review is likely to reject a policy that does not describe the app
+(Guideline 5.1.1(i)). If the policy goes to a different URL, update the URLs
+section of `appstore/listing.md` too.
+
+The app also explains its data use offline, in the Your privacy sheet on the
+Home screen. The policy, that sheet and the App Privacy answer in
+`appstore/listing.md` must agree.
+
+## Differences from the web version
+
+The app plays and looks like the earlier React and Capacitor build, with
+these deliberate differences:
+
+- Nothing is carried over from the web version's storage: an unfinished
+  match, the mute setting and the cached questions start fresh.
+- Text follows the iOS Text Size setting, up to 130 % for body text. The web
+  version never scaled its text. Larger type grows only by the points body
+  text gains, the way UIKit's text styles do. Home, Setup, the question
+  sheet and the results tighten their spacing as text grows, and Home
+  switches to its compact cover (no season line) when the screen is short
+  for its text. A screen with more than fits scrolls, with its main action
+  still in view.
+- The Your privacy sheet says saved matches are kept "in this app's storage
+  on this device", not "local storage".
+- Screens cross-fade over 200 ms instead of switching at once.
+- Borders are 1.5 pt (WebKit drew them as 1 pt on 3x screens). The wordmark
+  ball's seams are fainter, the results margin line sits about 2 pt lower,
+  and the selected colour swatch's ring settles at 100 % instead of 105 %.
 
 ## Fonts
 

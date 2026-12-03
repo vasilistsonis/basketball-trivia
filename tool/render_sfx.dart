@@ -76,8 +76,7 @@ final class Tone extends Voice {
     return base + wobble;
   }
 
-  double gainAt(double t) =>
-      _envelope(t, peakAt: attack, peak: vol, end: dur);
+  double gainAt(double t) => _envelope(t, peakAt: attack, peak: vol, end: dur);
 }
 
 /// White noise through a band-pass filter whose centre glides from [from]
@@ -144,7 +143,14 @@ final List<SoundEffect> soundEffects = [
   // Wrong answer: a soft falling two-note "miss", informative rather than
   // punishing.
   const SoundEffect('wrong.wav', [
-    Tone(freq: 392, to: 370, dur: 0.18, vol: 0.4, type: .triangle, attack: 0.01),
+    Tone(
+      freq: 392,
+      to: 370,
+      dur: 0.18,
+      vol: 0.4,
+      type: .triangle,
+      attack: 0.01,
+    ),
     Tone(
       freq: 311,
       to: 277,
@@ -164,7 +170,14 @@ final List<SoundEffect> soundEffects = [
       vol: 0.4,
       vibrato: (rate: 18, depth: 60),
     ),
-    Tone(freq: 800, to: 3200, start: 0.05, dur: 0.22, vol: 0.15, type: .triangle),
+    Tone(
+      freq: 800,
+      to: 3200,
+      start: 0.05,
+      dur: 0.22,
+      vol: 0.15,
+      type: .triangle,
+    ),
   ]),
   // Final buzzer, then a fanfare, or a flat resolve for a tie.
   SoundEffect('final.wav', _finalBuzzer(tie: false)),
@@ -267,9 +280,7 @@ void main(List<String> arguments) {
   for (final effect in soundEffects) {
     final file = File('${directory.path}/${effect.fileName}')
       ..writeAsBytesSync(encodeWav(renderEffect(effect)));
-    stdout.writeln(
-      '${file.path}  ${effect.duration.toStringAsFixed(2)} s',
-    );
+    stdout.writeln('${file.path}  ${effect.duration.toStringAsFixed(2)} s');
   }
 }
 

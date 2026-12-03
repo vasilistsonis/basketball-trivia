@@ -24,8 +24,11 @@ dev_dependencies:
 
 flutter:
   # The UI is built from the app's own Cupertino-flavoured widgets; Material is
-  # only used for low-level primitives (Material ink, text selection).
-  uses-material-design: true
+  # only used for low-level primitives (Material ink, text selection), which
+  # need no icon font. The app draws its own icons (lib/ui/icons.dart), so the
+  # 1.6 MB MaterialIcons font stays out of the bundle
+  # (test/tool/font_bundle_test.dart).
+  uses-material-design: false
 
   assets:
     - assets/sounds/

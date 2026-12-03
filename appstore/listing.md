@@ -84,12 +84,27 @@ Select **Data Not Collected**. The app has no accounts, analytics, ads or third-
 
 ## URLs
 
-- Support URL: https://hoopstrivia.com
+- Support URL: https://hoopstrivia.com/contact.html
 - Privacy Policy URL: https://hoopstrivia.com/privacy.html
 
-## Screenshot captions
+**Blocker: publish the app's privacy policy before you submit.** Today `/privacy.html` covers only the waitlist website (sign-up emails, TestFlight invites, cookies) and never mentions the app. Apple requires the linked policy to say what the app itself does with data, who receives it, and how long it is kept (Guideline 5.1.1(i)). A policy that only describes a waitlist is a likely rejection.
 
-One caption per screenshot in `appstore/screenshots/` (1320×2868, the required 6.9" size), in upload order. All six words or fewer.
+- The text to publish is `appstore/privacy-policy.md`. It matches the in-app "Your privacy" sheet and the "Data Not Collected" answer above.
+- Put it at `/privacy.html`, as its own section if the waitlist policy stays on that page. Or host it at a new URL, then change the line above and the Privacy section of `README.md`.
+- Its line on children ("collects no personal information from anyone, including children") is compatible with a 4+ rating, as is the waitlist page's "not directed at children under 13". A 4+ rating describes content, not audience.
+
+The Support URL points at the contact page, which lists hello@ and privacy@ addresses. Don't use the home page: it is still a "Coming soon · join the waitlist" page that describes things this app does not have (15 slots, four players a side, a numbered jersey, 156 questions, an ad-free unlock). Update it before launch so it matches this listing.
+
+## Screenshots
+
+App Store Connect requires a screenshot set for each kind of device the app runs on. Hoops Trivia runs on iPhone and iPad, so upload both sets. App Store Connect scales each set down for smaller screens of the same kind.
+
+| Set | Folder | Size | Required because |
+|---|---|---|---|
+| iPhone 6.9" | `appstore/screenshots/` | 1320×2868 | the app runs on iPhone |
+| iPad 13" | `appstore/screenshots/ipad/` | 2064×2752 | the app runs on iPad |
+
+Both sets show the same six screens in the same order, so they share captions. Upload them in this order. Every caption is six words or fewer.
 
 | File | Caption |
 |---|---|
@@ -101,6 +116,25 @@ One caption per screenshot in `appstore/screenshots/` (1320×2868, the required 
 | 06-results.jpg | Final buzzer. Run it back. |
 
 No screenshot shows a Logo question open. Logo questions are text only (they describe a crest; no team artwork is shown anywhere in the app).
+
+### Retaking the screenshots
+
+`integration_test/store_screenshots_test.dart` plays the match shown in the iPhone set (Dime Squad 13, Bucket Getters 6) through the real app. `test_driver/store_screenshots.dart` photographs each screen with a 9:41 status bar and saves sRGB JPEGs with no alpha channel, at the simulator's full resolution. Boot a simulator of the right size in portrait: an iPad Pro 13-inch for the iPad set, or a 6.9" iPhone such as iPhone 18 Pro Max for the iPhone set (with `SCREENSHOT_DIR=appstore/screenshots`). Then run:
+
+```bash
+SIMULATOR_UDID=<id> SCREENSHOT_DIR=appstore/screenshots/ipad \
+flutter drive --driver=test_driver/store_screenshots.dart \
+  --target=integration_test/store_screenshots_test.dart -d <id> \
+  --dart-define-from-file=config/public.json
+```
+
+Run it online with `config/public.json`, so Home counts the full online bank and agrees with "350+ questions" above. Without them, Home counts only the 56 built-in questions.
+
+**Before upload: retake the iPad set online.** The iPad set in the repo was taken without a connection, so its `01-home.jpg` shows 56 questions. The other five iPad screens don't depend on the bank's size. The iPhone set shows 362, the online bank's size when it was taken.
+
+The iPad shots also show iPadOS's own window chrome: the app's name beside the date, and a resize handle in the bottom-right corner. The simulator was in Windowed Apps mode, and real iPads in that mode show the same chrome. To leave it out when you retake the set, choose Full Screen Apps in the simulator's Settings → Multitasking & Gestures first, and check the first picture before you upload.
+
+`test/tool/appstore_screenshots_test.dart` checks both sets: the six files, their sizes, no alpha channel, an sRGB (or no) colour profile, and a caption row for each.
 
 ## Review notes (for the "Notes" field, optional)  (348/4000)
 
