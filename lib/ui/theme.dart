@@ -187,8 +187,20 @@ abstract final class HoopsMotion {
   /// Whether the user asked iOS to reduce motion. Reduced motion keeps the
   /// fades and colour changes that explain state, and drops everything that
   /// travels or bounces.
-  static bool reduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  ///
+  /// iOS reports Settings > Accessibility > Motion > Reduce Motion only as
+  /// `AccessibilityFeatures.reduceMotion`, never as
+  /// [MediaQueryData.disableAnimations], so either one counts. A
+  /// [ReduceMotionScope] at the root of the app folds the first into the
+  /// second, which is what rebuilds every caller when the player changes
+  /// the setting while the app runs.
+  static bool reduced(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return true;
+    final features = View.maybeOf(context)
+        ?.platformDispatcher
+        .accessibilityFeatures;
+    return features?.reduceMotion ?? false;
+  }
 
   /// The delay of the [index]th item of a staggered entrance, e.g. the board
   /// rows: `stagger(i, start: 100ms, step: 40ms)`.
@@ -197,6 +209,59 @@ abstract final class HoopsMotion {
     Duration start = Duration.zero,
     required Duration step,
   }) => start + step * index;
+}
+
+/// Brings iOS Reduce Motion to [HoopsMotion.reduced] and to Flutter's own
+/// animations below it, by folding it into
+/// [MediaQueryData.disableAnimations]. Put it at the root of the app, above
+/// the navigator, so sheets get it too.
+///
+/// iOS reports Reduce Motion only as `AccessibilityFeatures.reduceMotion`,
+/// which [MediaQueryData] doesn't carry, so without this scope nothing
+/// rebuilds when the player turns the setting on or off while the app runs:
+/// the legacy `@media (prefers-reduced-motion: reduce)` followed it live.
+class ReduceMotionScope extends StatefulWidget {
+  const ReduceMotionScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ReduceMotionScope> createState() => _ReduceMotionScopeState();
+}
+
+class _ReduceMotionScopeState extends State<ReduceMotionScope>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = MediaQuery.of(context);
+    final reduceMotion = View.of(context)
+        .platformDispatcher
+        .accessibilityFeatures
+        .reduceMotion;
+    // Always the same shape, so turning the setting on or off rebuilds the
+    // subtree's dependents without remounting anything.
+    return MediaQuery(
+      data: data.copyWith(
+        disableAnimations: data.disableAnimations || reduceMotion,
+      ),
+      child: widget.child,
+    );
+  }
 }
 
 /// Layout constants and the viewport-relative sizing of the legacy CSS.
@@ -240,6 +305,20 @@ abstract final class HoopsLayout {
 
   static bool isNarrow(BuildContext context) =>
       MediaQuery.sizeOf(context).width <= narrowScreenWidth;
+
+  /// How much Dynamic Type has grown, or shrunk, body text (16 pt).
+  static double textScale(BuildContext context) {
+    const body = 16.0;
+    return MediaQuery.textScalerOf(context).scale(body) / body;
+  }
+
+  /// [space], one of a screen's screen-relative gaps, given back to the text
+  /// as Dynamic Type makes it larger, so more of the screen fits. At the
+  /// default text size, and below it, the gap is the legacy one.
+  static double gap(BuildContext context, double space) {
+    final scale = textScale(context);
+    return scale > 1 ? space / scale : space;
+  }
 }
 
 /// Status-bar styles, named after the surface they sit on.

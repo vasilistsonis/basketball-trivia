@@ -452,6 +452,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(outcome.closed, isTrue);
     });
+
+    testWidgets('turned on while the sheet is open, it fades out in place', (
+      tester,
+    ) async {
+      final outcome = await openSheet(tester);
+      setReduceMotion(true);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Close How to play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(panelRect(tester).bottom, 956, reason: 'no slide down');
+      await tester.pump(const Duration(milliseconds: 75));
+      final opacity = tester.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byType(HoopsSheetPanel),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(opacity.opacity, closeTo(0, 0.01));
+      await tester.pumpAndSettle();
+      expect(outcome.closed, isTrue);
+    });
   });
 
   group('HoopsSheetPanel', () {

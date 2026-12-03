@@ -4,21 +4,30 @@ import '../pressable.dart';
 import '../theme.dart';
 
 /// `.ht-notice`: a quiet mono line under an action, such as a storage
-/// warning or the setup screen's "different names" error. It announces
-/// itself to VoiceOver when it appears, and includes the legacy 1 dvh gap
-/// below it.
+/// warning or the setup screen's "different names" error. It includes the
+/// legacy 1 dvh gap below it.
+///
+/// An error announces itself to VoiceOver when it appears (the legacy
+/// `role="alert"`); other notices are read in place, like the legacy plain
+/// paragraph, unless [liveRegion] says otherwise.
 class Notice extends StatelessWidget {
-  const Notice(this.message, {super.key, this.error = false});
+  const Notice(this.message, {super.key, this.error = false, bool? liveRegion})
+    : liveRegion = liveRegion ?? error;
 
   final String message;
 
   /// Crimson, for errors.
   final bool error;
 
+  /// Whether VoiceOver announces the notice when it appears and whenever
+  /// its message changes (the legacy `role="alert"` or `role="status"`).
+  /// Errors are by default; a tip shouldn't talk over the screen.
+  final bool liveRegion;
+
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
-    liveRegion: true,
+    liveRegion: liveRegion,
     child: Padding(
       padding: EdgeInsets.only(bottom: HoopsLayout.dvh(context, 1)),
       child: Text(

@@ -135,6 +135,42 @@ void main() {
       expect(await measure(tester, iPhone, HoopsLayout.isShort), isFalse);
       expect(await measure(tester, iPhone, HoopsLayout.isNarrow), isTrue);
     });
+
+    testWidgets('gaps give way to larger text, and only to larger text', (
+      tester,
+    ) async {
+      useScreen(tester);
+      Future<({double scale, double gap})> at(TextScaler scaler) async {
+        late ({double scale, double gap}) value;
+        await tester.pumpWidget(
+          app(
+            Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                child: Builder(
+                  builder: (context) {
+                    value = (
+                      scale: HoopsLayout.textScale(context),
+                      gap: HoopsLayout.gap(context, 26),
+                    );
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        return value;
+      }
+
+      expect(await at(TextScaler.noScaling), (scale: 1.0, gap: 26.0));
+      final larger = await at(const TextScaler.linear(1.3));
+      expect(larger.scale, closeTo(1.3, 1e-9));
+      expect(larger.gap, closeTo(20, 1e-9));
+      final smaller = await at(const TextScaler.linear(0.8));
+      expect(smaller.scale, closeTo(0.8, 1e-9));
+      expect(smaller.gap, 26);
+    });
   });
 
   group('HoopsMotion', () {
@@ -175,6 +211,123 @@ void main() {
         );
         expect(reduced, reduce);
       }
+    });
+
+    // iOS sends Reduce Motion as AccessibilityFeatures.reduceMotion and
+    // never sets disableAnimations (Flutter's media_query.dart says so).
+    testWidgets('iOS Reduce Motion counts even outside a ReduceMotionScope', (
+      tester,
+    ) async {
+      setReduceMotion(true);
+      late bool reduced;
+      late bool disableAnimations;
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            reduced = HoopsMotion.reduced(context);
+            disableAnimations = MediaQuery.disableAnimationsOf(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      expect(disableAnimations, isFalse, reason: 'what iOS reports');
+      expect(reduced, isTrue);
+    });
+
+    testWidgets('so does the disableAnimations flag other platforms send', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      late bool reduced;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) {
+              reduced = HoopsMotion.reduced(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(reduced, isTrue);
+    });
+  });
+
+  group('ReduceMotionScope', () {
+    testWidgets('folds iOS Reduce Motion into disableAnimations', (
+      tester,
+    ) async {
+      useScreen(tester);
+      late MediaQueryData outside;
+      late MediaQueryData inside;
+      Widget probe() => Builder(
+        builder: (context) {
+          outside = MediaQuery.of(context);
+          return ReduceMotionScope(
+            child: Builder(
+              builder: (context) {
+                inside = MediaQuery.of(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          );
+        },
+      );
+
+      await tester.pumpWidget(probe());
+      expect(inside, outside, reason: 'nothing changes while it is off');
+
+      setReduceMotion(true);
+      await tester.pumpWidget(probe());
+      expect(outside.disableAnimations, isFalse);
+      expect(inside.disableAnimations, isTrue);
+      expect(
+        inside.copyWith(disableAnimations: false),
+        outside,
+        reason: 'every other value passes through',
+      );
+    });
+
+    testWidgets(
+      'turning Reduce Motion on or off while the app runs reaches widgets '
+      'that read it once, without remounting them',
+      (tester) async {
+        final seen = <bool>[];
+        await tester.pumpWidget(app(_MotionProbe(seen)));
+        final probe = tester.state(find.byType(_MotionProbe));
+
+        setReduceMotion(true);
+        await tester.pump();
+        setReduceMotion(false);
+        await tester.pump();
+
+        expect(seen, [false, true, false]);
+        expect(tester.state(find.byType(_MotionProbe)), same(probe));
+      },
+    );
+
+    testWidgets('keeps disableAnimations on when the platform sets it', (
+      tester,
+    ) async {
+      late bool disableAnimations;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: ReduceMotionScope(
+            child: Builder(
+              builder: (context) {
+                disableAnimations = MediaQuery.disableAnimationsOf(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(disableAnimations, isTrue);
     });
   });
 
@@ -220,4 +373,26 @@ void main() {
       await gesture.up();
     });
   });
+}
+
+/// Records [HoopsMotion.reduced] each time its dependencies change, the way
+/// the board's turn dot and the sheet's curves read it.
+class _MotionProbe extends StatefulWidget {
+  const _MotionProbe(this.seen);
+
+  final List<bool> seen;
+
+  @override
+  State<_MotionProbe> createState() => _MotionProbeState();
+}
+
+class _MotionProbeState extends State<_MotionProbe> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.seen.add(HoopsMotion.reduced(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

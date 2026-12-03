@@ -45,18 +45,37 @@ void useScreen(
   addTearDown(tester.view.reset);
 }
 
-/// The app's theme around [home], optionally with Reduce Motion on.
-Widget app(Widget home, {bool reduceMotion = false}) => MaterialApp(
-  theme: buildHoopsTheme(),
-  builder: (context, child) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
-    child: child ?? const SizedBox.shrink(),
-  ),
-  home: home,
-);
+/// The app's theme around [home], with the [ReduceMotionScope] the app
+/// shell puts above its navigator.
+///
+/// Reduce Motion is a device setting: [reduceMotion] turns it on or off for
+/// the rest of the test (see [setReduceMotion]). Leave it null to keep the
+/// current setting.
+Widget app(Widget home, {bool? reduceMotion}) {
+  if (reduceMotion != null) setReduceMotion(reduceMotion);
+  return MaterialApp(
+    theme: buildHoopsTheme(),
+    builder: (context, child) =>
+        ReduceMotionScope(child: child ?? const SizedBox.shrink()),
+    home: home,
+  );
+}
+
+/// Turns Settings > Accessibility > Motion > Reduce Motion on or off for the
+/// rest of the test, the way iOS reports it: as
+/// `AccessibilityFeatures.reduceMotion` only, never as `disableAnimations`.
+/// Widgets already on screen hear about the change, as on a device.
+void setReduceMotion(bool on) {
+  final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
+  if (dispatcher.accessibilityFeatures.reduceMotion == on) return;
+  dispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+    reduceMotion: on,
+  );
+  addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+}
 
 /// A plain paper page, for components that don't need the full shell.
-Widget page(Widget child, {bool reduceMotion = false}) =>
+Widget page(Widget child, {bool? reduceMotion}) =>
     app(ScreenShell(children: [child]), reduceMotion: reduceMotion);
 
 /// Taps the four corners and the centre of [area] and expects every tap to

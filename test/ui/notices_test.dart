@@ -52,6 +52,76 @@ void main() {
       );
       semantics.dispose();
     });
+
+    // Legacy: the setup tip was a plain <p>; only the error had
+    // role="alert".
+    testWidgets('a tip is read in place, not announced', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        page(const Notice('Tip off starts a fresh game.')),
+      );
+      expect(
+        tester.getSemantics(find.byType(Notice)),
+        isSemantics(label: 'Tip off starts a fresh game.', isLiveRegion: false),
+      );
+      semantics.dispose();
+    });
+
+    // Legacy: the Home storage warning was role="status".
+    testWidgets('a status notice can still announce itself', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        page(
+          const Notice('Saved games are off on this device.', liveRegion: true),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(Notice)),
+        isSemantics(
+          label: 'Saved games are off on this device.',
+          isLiveRegion: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    // The setup screen shows the error in the tip's place, so the two share
+    // a semantics node: a live tip would be announced again as the error
+    // clears.
+    testWidgets('an error that clears back to a tip is not announced again', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      const tip = 'Tip off starts a fresh game.';
+      const error = 'Use two different names.';
+      final showError = ValueNotifier(false);
+      addTearDown(showError.dispose);
+      await tester.pumpWidget(
+        page(
+          ValueListenableBuilder(
+            valueListenable: showError,
+            builder: (context, on, _) =>
+                on ? const Notice(error, error: true) : const Notice(tip),
+          ),
+        ),
+      );
+      final node = tester.getSemantics(find.byType(Notice));
+      expect(node, isSemantics(label: tip, isLiveRegion: false));
+
+      showError.value = true;
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.byType(Notice)),
+        isSemantics(label: error, isLiveRegion: true),
+      );
+
+      showError.value = false;
+      await tester.pump();
+      final cleared = tester.getSemantics(find.byType(Notice));
+      expect(cleared.id, node.id, reason: 'the same node, as on the screen');
+      expect(cleared, isSemantics(label: tip, isLiveRegion: false));
+      semantics.dispose();
+    });
   });
 
   group('ErrorBanner', () {

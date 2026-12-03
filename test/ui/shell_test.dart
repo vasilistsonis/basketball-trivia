@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hoops_trivia/native/native.dart' show Sfx;
 import 'package:hoops_trivia/ui/ui.dart';
+import 'package:hoops_trivia/ui/widgets/sound_toggle.dart';
 
 import 'harness.dart';
 
@@ -254,6 +256,246 @@ void main() {
         ),
       );
       expect(tester.getRect(find.byType(HoopsIconView)).center.dx, 440 - 32);
+    });
+  });
+
+  // 320 pt is the iPhone SE (1st gen), an SE or mini with Display Zoom, and
+  // iPad Slide Over. Legacy text never scaled, so its bars always fit there;
+  // with Dynamic Type the screens' bars are wider than the screen.
+  group('TopBar on a 320 pt screen with large text', () {
+    const width = 320.0;
+    const gutter = HoopsLayout.gutter;
+
+    // The screens' own bars, and whether they sit on the dark shell.
+    final bars = <String, (TopBar, bool)>{
+      'Home': (
+        TopBar(
+          leading: const Wordmark(),
+          trailing: [
+            HoopsTextButton(label: 'How to play', onPressed: () {}),
+            const SoundToggle(),
+          ],
+        ),
+        false,
+      ),
+      'Team Setup': (
+        TopBar(
+          leading: BackTextButton(onPressed: () {}),
+          middle: const Wordmark(),
+          trailing: const [SizedBox(width: 32)],
+        ),
+        false,
+      ),
+      'Board': (
+        TopBar(
+          leading: BackTextButton(
+            label: 'Pause',
+            arrow: false,
+            onPressed: () {},
+          ),
+          middle: const MonoText('Q 14 / 14'),
+          trailing: const [Wordmark(), SoundToggle()],
+        ),
+        false,
+      ),
+      'Game Over': (
+        const TopBar(
+          leading: Wordmark(light: true),
+          trailing: [
+            MonoText(
+              'Final · 14/14',
+              color: Color.fromRGBO(255, 255, 255, 0.6),
+            ),
+            SoundToggle(light: true),
+          ],
+        ),
+        true,
+      ),
+      'Recovery': (const TopBar(leading: Wordmark()), false),
+    };
+
+    Future<void> pumpBar(
+      WidgetTester tester,
+      TopBar bar, {
+      required bool dark,
+      required double textScale,
+      double width = width,
+    }) async {
+      useScreen(tester, size: Size(width, 568), top: 20, bottom: 0);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(() => Sfx.instance.setMuted(false));
+      await tester.pumpWidget(
+        app(ScreenShell(dark: dark, children: [bar, const Spacer()])),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    List<Rect> itemRects(WidgetTester tester, TopBar bar) => [
+      ?bar.leading,
+      ?bar.middle,
+      ...bar.trailing,
+    ].map((item) => tester.getRect(find.byWidget(item))).toList();
+
+    for (final MapEntry(key: screen, value: (bar, dark)) in bars.entries) {
+      testWidgets('$screen at the default text size keeps its legacy layout', (
+        tester,
+      ) async {
+        await pumpBar(tester, bar, dark: dark, textScale: 1, width: 440);
+        final wide = itemRects(tester, bar);
+        await pumpBar(tester, bar, dark: dark, textScale: 1);
+        final narrow = itemRects(tester, bar);
+        for (final (i, rect) in narrow.indexed) {
+          expect(rect.size, wide[i].size, reason: 'item $i at full size');
+          expect(rect.top, wide[i].top, reason: 'item $i in place');
+        }
+        expect(narrow.first.left, wide.first.left);
+      });
+
+      for (final textScale in [1.12, 1.24, 1.3]) {
+        final hasToggle = bar.trailing.any((item) => item is SoundToggle);
+        testWidgets(
+          '$screen at ${textScale}x: everything stays on screen, in order'
+          '${hasToggle ? ', and the sound toggle works' : ''}',
+          (tester) async {
+            await pumpBar(tester, bar, dark: dark, textScale: textScale);
+            // Overflow would have failed the test already.
+            final items = itemRects(tester, bar);
+            // The bar's text and icons shrink together, if at all.
+            final scale = hasToggle
+                ? tester.getRect(find.byType(HoopsIconView)).width / 18
+                : 1.0;
+            for (final (i, rect) in items.indexed) {
+              expect(rect.left, greaterThanOrEqualTo(gutter - 10 - 1e-6));
+              expect(rect.right, lessThanOrEqualTo(width - gutter + 1e-6));
+              if (i > 0) {
+                expect(
+                  rect.left,
+                  greaterThanOrEqualTo(items[i - 1].right - 1e-6),
+                  reason: 'item $i starts after item ${i - 1}',
+                );
+              }
+            }
+            if (!hasToggle) return;
+            // The toggle's 36 pt square overhangs 8 pt into the gutter.
+            final glyph = tester.getRect(find.byType(HoopsIconView));
+            expect(
+              glyph.center.dx + 18 * scale,
+              lessThanOrEqualTo(width - gutter + 8 * scale + 1e-6),
+            );
+
+            final muted = Sfx.instance.isMuted;
+            await tester.tap(find.byType(SoundToggle));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(Sfx.instance.isMuted, !muted, reason: 'tap on the toggle');
+            // And from the screen edge, through the bar's padding.
+            await tester.tapAt(Offset(width - 1, glyph.center.dy));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(Sfx.instance.isMuted, muted, reason: 'tap at the edge');
+          },
+        );
+      }
+    }
+
+    testWidgets('a bar that fits keeps its natural size and spacing', (
+      tester,
+    ) async {
+      final (bar, dark) = bars['Board']!;
+      await pumpBar(tester, bar, dark: dark, textScale: 1);
+      final glyph = tester.getRect(find.byType(HoopsIconView));
+      expect(glyph.size, const Size.square(18));
+      expect(glyph.center.dx, width - 32);
+      expect(tester.getRect(find.text('PAUSE')).left, gutter);
+    });
+
+    testWidgets('a bar that doesn\'t fit shrinks just enough to fill the row', (
+      tester,
+    ) async {
+      final (bar, dark) = bars['Board']!;
+      await pumpBar(tester, bar, dark: dark, textScale: 1.3);
+      final pause = tester.getRect(find.text('PAUSE'));
+      final glyph = tester.getRect(find.byType(HoopsIconView));
+      // Scaled about the row's left edge: the label stays on the grid line
+      // and the row, scaled, fills it to the right grid line, where the
+      // toggle's square overhangs into the gutter.
+      expect(pause.left, closeTo(gutter, 1e-6));
+      final scale = glyph.width / 18;
+      expect(scale, inExclusiveRange(0.8, 1));
+      expect(
+        glyph.center.dx + 18 * scale,
+        closeTo(width - gutter + 8 * scale, 1e-6),
+      );
+      // The groups, scaled, still sit side by side in order.
+      final middle = tester.getRect(find.text('Q 14 / 14'));
+      final wordmark = tester.getRect(find.byType(Wordmark));
+      expect(middle.left, greaterThanOrEqualTo(pause.right - 1e-6));
+      expect(wordmark.left, greaterThanOrEqualTo(middle.right - 1e-6));
+      // The bar keeps its height; the row is centred in it.
+      final barRect = tester.getRect(find.byType(TopBar));
+      expect(glyph.center.dy, closeTo(barRect.top + 12 + 18, 1e-6));
+    });
+
+    // At full size the toggle's 36 pt square fills the bar's content
+    // height; shrunk, it's shorter and centred, which mustn't leave a strip
+    // above or below it that no longer takes taps.
+    testWidgets('a shrunk bar takes taps across its full height', (
+      tester,
+    ) async {
+      final (bar, dark) = bars['Board']!;
+      await pumpBar(tester, bar, dark: dark, textScale: 1.3);
+      final barRect = tester.getRect(find.byType(TopBar));
+      final content = TopBar.padding.deflateRect(barRect);
+      final toggle = tester.getRect(find.byType(SoundToggle));
+      expect(content.height, 36);
+      expect(toggle.top, greaterThan(content.top + 1), reason: 'shrunk');
+      expect(toggle.bottom, lessThan(content.bottom - 1), reason: 'shrunk');
+
+      for (final dy in [content.top + 0.5, content.bottom - 0.5]) {
+        final muted = Sfx.instance.isMuted;
+        await tester.tapAt(Offset(toggle.center.dx, dy));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(Sfx.instance.isMuted, !muted, reason: 'a tap at y = $dy');
+      }
+    });
+
+    testWidgets('a shrunk bar reports the baseline it paints', (tester) async {
+      // Text only: the icons can't report a dry baseline.
+      await pumpBar(
+        tester,
+        const TopBar(
+          leading: MonoText('Pause the game'),
+          middle: MonoText('Question 14 of 14'),
+          trailing: [MonoText('Hoops Trivia')],
+        ),
+        dark: false,
+        textScale: 1.3,
+      );
+      // Only a parent may ask for a baseline during its layout; the flag
+      // lets the test ask afterwards.
+      double baselineOf(RenderBox box) {
+        RenderObject.debugCheckingIntrinsics = true;
+        try {
+          return box.getDistanceToBaseline(TextBaseline.alphabetic)!;
+        } finally {
+          RenderObject.debugCheckingIntrinsics = false;
+        }
+      }
+
+      final rowFinder = find
+          .descendant(of: find.byType(TopBar), matching: find.byType(Row))
+          .first;
+      final row = tester.renderObject<RenderBox>(rowFinder);
+      expect(
+        tester.getRect(rowFinder).width,
+        lessThan(row.size.width),
+        reason: 'the row is shrunk',
+      );
+      final painted = row.localToGlobal(Offset(0, baselineOf(row))).dy;
+      final box = tester.renderObject<RenderBox>(find.byType(TopBar));
+      final top = box.localToGlobal(Offset.zero).dy;
+      expect(top + baselineOf(box), closeTo(painted, 1e-6));
+      final dry = box.getDryBaseline(box.constraints, TextBaseline.alphabetic);
+      expect(top + dry!, closeTo(painted, 1e-6));
     });
   });
 }
