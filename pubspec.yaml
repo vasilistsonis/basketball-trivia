@@ -1,0 +1,44 @@
+name: hoops_trivia
+description: "Hoops Trivia: a two-team pass-and-play basketball quiz for iPhone and iPad."
+publish_to: 'none'
+
+# CFBundleShortVersionString + CFBundleVersion. Bump the build number (+N) for
+# every upload to App Store Connect.
+version: 1.1.0+2
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.6.0
+  path_provider: ^2.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  # The UI is built from the app's own Cupertino-flavoured widgets; Material is
+  # only used for low-level primitives (Material ink, text selection).
+  uses-material-design: true
+
+  assets:
+    - assets/sounds/
+
+  fonts:
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/Anton-Regular.ttf
+    - family: IBM Plex Mono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexMono-Bold.ttf
+          weight: 700
