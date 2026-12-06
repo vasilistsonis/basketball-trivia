@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The app's own code: no tracking and no collected data. It uses no
+	     required-reason API either, so there is no NSPrivacyAccessedAPITypes
+	     key: the Swift layer in Runner/Native times sounds with DispatchTime
+	     (not systemUptime or mach_absolute_time), keeps no preferences in
+	     UserDefaults, and reads no file timestamps, disk space or active
+	     keyboards. Declare any such API here, with its reason code, before
+	     the app's own code uses one. Flutter.framework and the plugins ship
+	     their own manifests. -->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+</dict>
+</plist>
