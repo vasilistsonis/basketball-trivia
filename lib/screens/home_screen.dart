@@ -428,6 +428,18 @@ class _TeamName extends StatelessWidget {
   );
 }
 
+/// Rounds down to the leading digit and appends "+": 2855 becomes "2000+",
+/// 35932 becomes "30000+". Counts under 1000 stay exact.
+String _roundedCount(int count) {
+  if (count <= 0) return '—';
+  if (count < 1000) return '$count';
+  var magnitude = 1;
+  while (count ~/ magnitude >= 10) {
+    magnitude *= 10;
+  }
+  return '${count ~/ magnitude * magnitude}+';
+}
+
 /// `.home-stats`: questions, categories and power-ups between two rules.
 class _Stats extends StatelessWidget {
   const _Stats({required this.categories});
@@ -441,7 +453,7 @@ class _Stats extends StatelessWidget {
       (total, category) => total + category.questionCount,
     );
     final stats = [
-      (value: questions > 0 ? '$questions' : '—', label: 'Questions'),
+      (value: _roundedCount(questions), label: 'Questions'),
       (
         value: categories.isNotEmpty ? '${categories.length}' : '—',
         label: 'Categories',
