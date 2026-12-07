@@ -132,10 +132,16 @@ bool _isAnonJwtPayload(String segment) {
 }
 
 /// The board for the bundled bank plus [remote] questions.
-List<GameCategory> bankCategories([List<QuestionBankEntry> remote = const []]) {
+///
+/// Questions with an image only count when [withImages] is true, which the
+/// client sets while the device is online and the image can be fetched.
+List<GameCategory> bankCategories([
+  List<QuestionBankEntry> remote = const [],
+  bool withImages = false,
+]) {
   final remoteCounts = <String, int>{};
   for (final question in remote) {
-    if (!question.hasImage) {
+    if (withImages || !question.hasImage) {
       remoteCounts.update(
         question.slotKey,
         (count) => count + 1,
@@ -345,7 +351,12 @@ class QuestionBankClient {
   int _now() => _clock().millisecondsSinceEpoch;
 
   /// Synchronous, validated content makes the first launch playable offline.
-  List<GameCategory> getCategories() => bankCategories(_remoteQuestions);
+  List<GameCategory> getCategories() =>
+      bankCategories(_remoteQuestions, _canLoadImages);
+
+  /// Pictured questions are only offered while the device is online, so a
+  /// failed image request cannot leave an unanswerable question.
+  bool get _canLoadImages => _isOnline?.call() ?? true;
 
   /// Refreshes all pages in the background while keeping the current bank
   /// usable. Concurrent calls share one request; failures keep the previous
@@ -419,12 +430,14 @@ class QuestionBankClient {
       throw const QuestionBankException('This question slot is not available');
     }
     unawaited(refreshCategories());
-    // Until image files are cached with the bank, only self-contained clues
-    // are eligible. A failed image request must never leave an unanswerable
-    // question.
+    // Image files are not cached with the bank, so pictured questions are
+    // only eligible online. A failed image request must never leave an
+    // unanswerable question while offline.
+    final withImages = _canLoadImages;
     final cached = [
       for (final question in _remoteQuestions)
-        if (question.slotKey == slotKey && !question.hasImage) question,
+        if (question.slotKey == slotKey && (withImages || !question.hasImage))
+          question,
     ];
     final bundled = [
       for (final question in bundledQuestions)
