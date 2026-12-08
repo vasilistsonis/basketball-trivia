@@ -336,7 +336,37 @@ class _QuestionImage extends StatelessWidget {
   }
 }
 
-/// `.q-text`: the question, in bold body type.
+/// A "Who's Missing?" question split into its parts: a title, a context line
+/// and five `POS Name` rows, one of which is `POS ?`.
+typedef _Lineup = ({
+  String title,
+  String context,
+  List<({String position, String name})> players,
+});
+
+final RegExp _lineupRow = RegExp(r'^([A-Z]{1,3})\s+(.+)$');
+
+/// The lineup in [text], or null for any other question.
+_Lineup? _parseLineup(String text) {
+  final lines = text.split('\n').map((line) => line.trim()).toList();
+  // A title, an optional context line, then five players.
+  if (lines.length != 6 && lines.length != 7) return null;
+  final players = <({String position, String name})>[];
+  for (final line in lines.skip(lines.length - 5)) {
+    final match = _lineupRow.firstMatch(line);
+    if (match == null) return null;
+    players.add((position: match.group(1)!, name: match.group(2)!));
+  }
+  if (players.where((player) => player.name == '?').length != 1) return null;
+  return (
+    title: lines[0],
+    context: lines.length == 7 ? lines[1] : '',
+    players: players,
+  );
+}
+
+/// `.q-text`: the question, in bold body type. A starting five is set as a
+/// lineup card instead of a block of lines.
 class _QuestionText extends StatelessWidget {
   const _QuestionText(this.text);
 
@@ -344,6 +374,9 @@ class _QuestionText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_parseLineup(text) case final lineup?) {
+      return _LineupCard(lineup: lineup);
+    }
     // `@media (max-width: 600px)` fixes it at 18 pt on phones.
     final size = HoopsLayout.isNarrow(context)
         ? 18.0
@@ -361,6 +394,130 @@ class _QuestionText extends StatelessWidget {
           tracking: -0.01,
           height: 1.2,
           color: HoopsColors.ink,
+        ),
+      ),
+    );
+  }
+}
+
+/// The starting five: the game it comes from over one row per player, with
+/// the missing player's row dashed and marked.
+class _LineupCard extends StatelessWidget {
+  const _LineupCard({required this.lineup});
+
+  final _Lineup lineup;
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = HoopsLayout.isNarrow(context);
+    final nameSize = narrow ? 16.0 : 18.0;
+    return Padding(
+      padding: EdgeInsets.only(
+        top: HoopsLayout.gap(context, HoopsLayout.dvh(context, 0.8)),
+        bottom: HoopsLayout.gap(context, HoopsLayout.dvh(context, 1.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            lineup.title,
+            style: HoopsType.body(
+              size: narrow ? 18 : 20,
+              weight: FontWeight.w700,
+              tracking: -0.01,
+              height: 1.2,
+              color: HoopsColors.ink,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(
+              top: lineup.context.isEmpty ? 0 : 4,
+              bottom: 10,
+            ),
+            child: lineup.context.isEmpty ? null : MonoText(lineup.context),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: HoopsColors.white,
+              border: Border.all(color: HoopsColors.ink, width: 1.5),
+            ),
+            child: Column(
+              children: [
+                for (final (index, player) in lineup.players.indexed)
+                  _LineupRow(
+                    position: player.position,
+                    name: player.name,
+                    size: nameSize,
+                    last: index == lineup.players.length - 1,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LineupRow extends StatelessWidget {
+  const _LineupRow({
+    required this.position,
+    required this.name,
+    required this.size,
+    required this.last,
+  });
+
+  final String position;
+  final String name;
+  final double size;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = name == '?';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: missing ? HoopsColors.errorWash : null,
+        border: last
+            ? null
+            : const Border(
+                bottom: BorderSide(color: HoopsColors.paperEdge, width: 1),
+              ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              alignment: Alignment.center,
+              color: missing ? HoopsColors.orange : HoopsColors.ink,
+              child: Text(
+                position,
+                style: HoopsType.display(
+                  14,
+                  color: HoopsColors.white,
+                  tracking: 0.04,
+                  height: 1,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                missing ? 'Who is it?' : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: HoopsType.body(
+                  size: size,
+                  weight: missing ? FontWeight.w700 : FontWeight.w500,
+                  height: 1.2,
+                  color: missing ? HoopsColors.orangeInk : HoopsColors.ink,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
