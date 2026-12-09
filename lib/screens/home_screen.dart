@@ -632,7 +632,7 @@ class _CategoryList extends StatelessWidget {
   }
 }
 
-/// `.home-cat-row`: number, colour stripe, icon, name and question count.
+/// `.home-cat-row`: number, colour stripe, icon and name.
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.number,
@@ -651,8 +651,6 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The numbers keep the page's tracking rather than the mono caps'.
-    final count = HoopsType.mono(tracking: -0.005);
     return Pressable(
       onPressed: onPressed,
       semanticLabel: 'Preview ${category.label}',
@@ -690,7 +688,6 @@ class _CategoryRow extends StatelessWidget {
                 ],
               ),
             ),
-            Text('${category.questionCount} Q', style: count),
           ],
         ),
       ),
